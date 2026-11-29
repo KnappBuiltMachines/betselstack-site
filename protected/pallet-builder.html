@@ -192,6 +192,14 @@ html.bs-touch #touchTip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
 #vbar>#selName{flex:1 1 120px;min-width:60px;flex-shrink:1;}
 #viewSeg{display:flex;border:1px solid var(--go);border-radius:4px;overflow:hidden;box-shadow:0 0 0 1px rgba(245,166,35,.15);}
 .vb-sep{width:1px;height:22px;background:var(--bd);margin:0 3px;}
+/* TIGHT / INTERLOCK: one group that never splits across rows, and buttons that
+   keep the same width whether they read ON or OFF (both words occupy the same
+   grid cell; the inactive one is invisible). */
+#packGroup{display:flex;gap:7px;align-items:center;flex-wrap:nowrap;}
+#packGroup .tg{display:inline-grid;text-align:left;}
+#packGroup .tg>span{grid-area:1/1;}
+#packGroup button.is-on .tg>span:last-child,
+#packGroup button:not(.is-on) .tg>span:first-child{visibility:hidden;}
 #h3d{white-space:nowrap;}
 @media (max-width:1480px){ #h3d{display:none!important;} }
 
@@ -548,12 +556,16 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
     <div class="vb-sep"></div>
     <button id="csBtn" onclick="csOpen()" title="Calculate case dimensions from primary package dimensions, then compare configurations at the pallet level" style="background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:4px;padding:4px 12px;letter-spacing:1px;font-size:13px;font-family:'Share Tech Mono',monospace;cursor:pointer;white-space:nowrap;margin-right:2px;">📦 CASE SIZE</button>
     <button id="rcBtn" onclick="rcOpen()" title="Check this pallet against published retailer pallet and packaging guidelines (Walmart, Target, Costco, Sam's Club, BJ's, Kroger, Meijer, Amazon, Publix)" style="background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:4px;padding:4px 12px;letter-spacing:1px;font-size:13px;font-family:'Share Tech Mono',monospace;cursor:pointer;white-space:nowrap;margin-right:2px;">🏬 RETAILERS</button>
+    <div class="vb-sep"></div>
+    <!-- Packing toggles: TIGHT + INTERLOCK stay together in this fixed slot.
+         When they don't apply (truck/report view, mixed-case, no patterns) the
+         group is hidden with visibility, so its space is kept and nothing shifts. -->
+    <div id="packGroup" style="visibility:hidden;">
+      <button id="tightBtn" onclick="toggleTightMode()" style="background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;" title="ON: pack cases tight to the pallet center with minimal gaps. OFF: distribute cases evenly out to the allowed perimeter with equal gaps between cases">▣ TIGHT <span class="tg"><span>ON</span><span>OFF</span></span></button>
+      <button id="interlockBtn" onclick="toggleInterlockMode()" style="background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;" title="Alternate every other layer 180° for interlocking stability">🔄 INTERLOCK <span class="tg"><span>ON</span><span>OFF</span></span></button>
+    </div>
     <span id="selName" style="font-size:13px;color:var(--go);letter-spacing:1px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span>
     <span id="h3d" style="display:none;font-size:12px;color:var(--dm);">Drag·rotate · Scroll·zoom</span>
-    <!-- Tight packing toggle — single-case, pattern views -->
-    <button id="tightBtn" onclick="toggleTightMode()" style="display:none;background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;" title="ON: pack cases tight to the pallet center with minimal gaps. OFF: distribute cases evenly out to the allowed perimeter with equal gaps between cases">▣ TIGHT OFF</button>
-    <!-- Interlock toggle — single-case 2D view only -->
-    <button id="interlockBtn" onclick="toggleInterlockMode()" style="display:none;background:#1a2535;color:#7ac8ff;border:1px solid #2a4060;border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;" title="Alternate every other layer 180° for interlocking stability">🔄 INTERLOCK OFF</button>
     <!-- 3D dimension toggle — only visible in 3D view -->
     <button id="dimToggleBtn" onclick="toggle3DDims()" style="display:none;background:#333333;color:#aaaaaa;border:1px solid var(--bd);border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;">📐 DIMS ON</button>
     <button id="maxHToggleBtn" onclick="toggle3DMaxH()" style="display:none;background:#333333;color:#aaaaaa;border:1px solid var(--bd);border-radius:3px;padding:3px 10px;font-size:12px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;white-space:nowrap;">⬜ MAX H ON</button>
@@ -1087,14 +1099,14 @@ function leUpdateTightBtn(){
   // Same visibility rules as the interlock button
   const isSingle = ST.stats && !ST.stats.multiCaseManual && !ST.stats.multiCase;
   const show = (ST.view==='2d' || ST.view==='3d') && isSingle && ST.patterns && ST.patterns.length > 0;
-  btn.style.display = show ? 'inline-block' : 'none';
+  const grp = document.getElementById('packGroup');
+  if(grp) grp.style.visibility = show ? 'visible' : 'hidden';
+  btn.classList.toggle('is-on', !!ST.tightMode);
   if(ST.tightMode){
-    btn.textContent = '▣ TIGHT ON';
     btn.style.background = '#1a3520';
     btn.style.color = '#5ec97a';
     btn.style.borderColor = '#2a6040';
   } else {
-    btn.textContent = '▣ TIGHT OFF';
     btn.style.background = '#1a2535';
     btn.style.color = '#7ac8ff';
     btn.style.borderColor = '#2a4060';
@@ -1115,15 +1127,13 @@ function leUpdateInterlockBtn(){
   if(!btn) return;
   // Show only in 2D view, single-case, when patterns exist
   const isSingle = ST.stats && !ST.stats.multiCaseManual && !ST.stats.multiCase;
-  const show = (ST.view==='2d' || ST.view==='3d') && isSingle && ST.patterns && ST.patterns.length > 0;
-  btn.style.display = show ? 'inline-block' : 'none';
+  // Visibility is handled on the shared #packGroup in leUpdateTightBtn().
+  btn.classList.toggle('is-on', !!ST.interlockMode);
   if(ST.interlockMode){
-    btn.textContent = '🔄 INTERLOCK ON';
     btn.style.background = '#1a3520';
     btn.style.color = '#5ec97a';
     btn.style.borderColor = '#2a6040';
   } else {
-    btn.textContent = '🔄 INTERLOCK OFF';
     btn.style.background = '#1a2535';
     btn.style.color = '#7ac8ff';
     btn.style.borderColor = '#2a4060';
