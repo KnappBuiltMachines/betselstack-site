@@ -87,7 +87,7 @@ function Table({ title, rows, style }) {
 }
 
 // draws once per mount at the size it is shown
-function Paint({ kind, className, style }) {
+function Paint({ kind, layer = 0, className, style }) {
   const ref = useRef(null);
   useEffect(() => {
     const cv = ref.current;
@@ -99,8 +99,8 @@ function Paint({ kind, className, style }) {
     const ctx = cv.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (kind === "3d") drawScene3D(ctx, w, h, { yaw: -36, pitch: 26 });
-    else drawLayer2D(ctx, w, h, { background: false, compact: true });
-  }, [kind]);
+    else drawLayer2D(ctx, w, h, { background: false, compact: true, layer });
+  }, [kind, layer]);
   return <canvas ref={ref} className={className} style={style} />;
 }
 
@@ -193,7 +193,7 @@ export default function ReportSlide({ t = 0, still }) {
             />
 
             <Paint kind="2d" className="br-layer br-in" style={{ "--d": "1.0s", top: 398 }} />
-            <Paint kind="2d" className="br-layer br-in" style={{ "--d": "1.2s", top: 598 }} />
+            <Paint kind="2d" layer={1} className="br-layer br-in" style={{ "--d": "1.2s", top: 598 }} />
 
             <div className="br-foot br-in" style={{ "--d": "1.35s" }}>
               <span>Confidential &mdash; Internal Use Only</span>

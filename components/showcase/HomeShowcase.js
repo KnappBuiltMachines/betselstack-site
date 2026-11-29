@@ -26,6 +26,12 @@
 //     slides on the way back to slide 1 no longer switches them on and off.
 //   - After the visitor takes over, a slide plays once and holds its last frame.
 //
+// Manual navigation (Nov 29 2026): clicking a tab or an arrow jumps straight
+// to that slide (no smooth scroll) and starts it playing at once. Clicking
+// counts as taking over, so auto-advance stops and hover no longer pauses
+// (hover-pause only applies while the showcase is playing on its own;
+// before, the mouse was over the tabs while clicking, so the slide sat still).
+//
 // Styled by app/showcase.css (sc- / bi- / bo- / bv- / br- classes).
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -91,7 +97,7 @@ export default function HomeShowcase() {
   const programmatic = useRef(null); // { target, timer } while we scroll the track ourselves
 
   autoRef.current = auto;
-  pausedRef.current = hover || !visible;
+  pausedRef.current = !visible || (hover && auto);
 
   // scale the 760 x 600 design canvas to the frame, watch visibility
   useEffect(() => {
@@ -150,16 +156,24 @@ export default function HomeShowcase() {
   }, []);
 
   const go = useCallback(
-    (i) => {
+    (i, instant = false) => {
       const tr = track.current;
       if (!tr) return;
       const n = (i + SLIDES.length) % SLIDES.length;
       holdScroll(n);
-      tr.scrollTo({ left: n * tr.clientWidth, behavior: "smooth" });
+      if (instant) tr.scrollLeft = n * tr.clientWidth;
+      else tr.scrollTo({ left: n * tr.clientWidth, behavior: "smooth" });
       select(n);
     },
     [select]
   );
+
+  // tab / arrow click: the visitor takes over, jump there and play it now
+  const jump = (i) => {
+    setAuto(false);
+    autoRef.current = false;
+    go(i, true);
+  };
 
   const onScroll = () => {
     const tr = track.current;
@@ -217,7 +231,7 @@ export default function HomeShowcase() {
     return 0;
   };
 
-  const paused = hover || !visible;
+  const paused = !visible || (hover && auto);
 
   return (
     <div
@@ -270,7 +284,7 @@ export default function HomeShowcase() {
           type="button"
           className="sc-arrow sc-arrow--prev"
           aria-label="Previous"
-          onClick={() => go(idx - 1)}
+          onClick={() => jump(idx - 1)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
@@ -280,7 +294,7 @@ export default function HomeShowcase() {
           type="button"
           className="sc-arrow sc-arrow--next"
           aria-label="Next"
-          onClick={() => go(idx + 1)}
+          onClick={() => jump(idx + 1)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 5l7 7-7 7" />
@@ -303,13 +317,13 @@ export default function HomeShowcase() {
               type="button"
               className={i === idx ? "is-on" : i < idx ? "is-done" : ""}
               aria-current={i === idx ? "step" : undefined}
-              onClick={() => go(i)}
+              onClick={() => jump(i)}
             >
               <span className="sc-bar">
                 {i === idx && (
                   <i
                     style={{
-                      transform: `scaleX(${auto && !still ? Math.min(1, t / s.ms) : 1})`,
+                      transform: `scaleX(${still ? 1 : Math.min(1, t / s.ms)})`,
                     }}
                   />
                 )}

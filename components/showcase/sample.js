@@ -161,9 +161,20 @@ export const PATTERNS = [
 ];
 
 // Pattern #1 is the one picked and shown in 2D / 3D and in the report.
-// The app's interlock layer (every second layer turned 180 deg) lands on
-// exactly the same cells for this pattern, so every layer is identical.
 export const BEST = PATTERNS[0];
+
+// Interlocked stack: layers 1, 3, 5... use BEST.cells (layer A); layers
+// 2, 4, 6... use LAYER_B, the same layer mirrored end to end, so the block
+// seams cross from one layer to the next. (Turning this pattern 180 deg, as
+// the app's Interlock toggle does, gives back the identical layer, so in the
+// builder this mirrored layer is made in the layer editor.)
+export const LAYER_A = BEST.cells;
+export const LAYER_B = BEST.cells.map(([x, y, w, l]) => [
+  Math.round((SAMPLE.palL - x - w) * 1e4) / 1e4,
+  y,
+  w,
+  l,
+]);
 export const TI = BEST.ti; // 28
 export const HI = SAMPLE.layers; // 9
 export const TOTAL = TI * HI; // 252

@@ -37,7 +37,7 @@ function Mini({ cells }) {
 const ease = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 
 export default function OutputSlide({ t = 0, still }) {
-  const pick = still || t > 4300;
+  const pick = still || t > 2700;
 
   return (
     <div className="bo" aria-hidden="true">
@@ -55,7 +55,7 @@ export default function OutputSlide({ t = 0, still }) {
 
       <div className="bo-kpis">
         {KPIS.map((k, i) => {
-          const p = ease((t - 300 - i * 120) / 1300);
+          const p = ease((t - 100 - i * 100) / 1100);
           const v = (k.value * p).toFixed(k.dec);
           return (
             <div className="bo-kpi" key={k.label}>
@@ -80,7 +80,7 @@ export default function OutputSlide({ t = 0, still }) {
           <span>Cubic Eff%</span>
         </div>
         {ROWS.map((r, i) => {
-          const shown = still || t > 1500 + i * 420;
+          const shown = still || t > 450 + i * 320;
           return (
             <div
               key={r.name}

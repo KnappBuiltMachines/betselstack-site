@@ -40,20 +40,34 @@ function autoCam(t) {
   return { b: 1 - smooth((t - 13300) / 500), yaw: -398 + 38 * p, pitch: 28 + (TOP - 28) * p };
 }
 
+// 2D top view: how far it has blended from layer 1 (0) to layer 2 (1).
+// Auto tour: layer 1, then layer 2 from 1.7 s until the 3D view covers it.
+// Manual 2D: the two layers take turns every 1.7 s.
+const SWAP = 1700, FADE = 260;
+function autoMix(t) {
+  if (t < 3900) return smooth((t - SWAP + FADE / 2) / FADE);
+  return 0;
+}
+function cycleMix(c) {
+  const p = c % (SWAP * 2);
+  return p < SWAP * 2 - FADE ? smooth((p - SWAP + FADE / 2) / FADE) : 1 - smooth((p - SWAP * 2 + FADE) / FADE);
+}
+
 export default function ViewSlide({ active, still, clock = null, paused = false }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
   // starts on the 2D top view, which is the first frame of the tour
-  const st = useRef({ mode: "auto", t: 0, yaw: 0, pitch: TOP, b: 0, drag: null, idle: 0 });
+  const st = useRef({ mode: "auto", t: 0, yaw: 0, pitch: TOP, b: 0, mix: 0, c2d: 0, drag: null, idle: 0 });
   const [mode, setMode] = useState("auto");
   const [is3d, setIs3d] = useState(false);
+  const [layer2, setLayer2] = useState(false);
   const live = useRef({ clock, paused });
   live.current = { clock, paused };
 
   // a fresh tour every time this slide becomes the current one
   useEffect(() => {
     if (active) {
-      Object.assign(st.current, { mode: "auto", t: 0, drag: null, ...autoCam(0) });
+      Object.assign(st.current, { mode: "auto", t: 0, mix: 0, c2d: 0, drag: null, ...autoCam(0) });
       setMode("auto");
     }
   }, [active]);
@@ -86,7 +100,10 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
       const s = st.current;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      if (s.b < 1) drawLayer2D(ctx, w, h, { alpha: 1 });
+      if (s.b < 1) {
+        drawLayer2D(ctx, w, h, { alpha: 1, layer: 0 });
+        if (s.mix > 0) drawLayer2D(ctx, w, h, { alpha: s.mix, layer: 1 });
+      }
       if (s.b > 0) drawScene3D(ctx, w, h, { yaw: s.yaw, pitch: s.pitch, alpha: s.b });
     }
 
@@ -102,6 +119,7 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
         s.b = c.b;
         s.yaw = c.yaw;
         s.pitch = c.pitch;
+        s.mix = autoMix(s.t);
       } else {
         const want3d = s.mode === "3d";
         const k = Math.min(1, dt / 220);
@@ -112,12 +130,15 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
             if (now - s.idle > 1800) s.yaw -= dt * 0.02;
           }
         } else {
+          s.c2d += dt;
+          s.mix = cycleMix(s.c2d);
           s.pitch += (TOP - s.pitch) * k;
           const target = Math.round(s.yaw / 360) * 360;
           s.yaw += (target - s.yaw) * k;
         }
       }
       setIs3d((prev) => (prev !== s.b > 0.5 ? s.b > 0.5 : prev));
+      setLayer2((prev) => (prev !== s.mix > 0.5 ? s.mix > 0.5 : prev));
       draw();
       raf = requestAnimationFrame(step);
     }
@@ -138,6 +159,7 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
   }, [active, still]);
 
   const choose = (m) => {
+    if (m === "2d" && st.current.mode !== "2d") st.current.c2d = 0;
     st.current.mode = m;
     if (m === "3d" && st.current.b < 0.5) {
       st.current.yaw = Math.round(st.current.yaw / 360) * 360;
@@ -171,7 +193,7 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
         ref={canvas}
         className="bv-canvas"
         role="img"
-        aria-label={`Interlocking split pattern, ${TI} cases per layer, ${HI} layers high, shown as a single-layer top view and as a rotating 3D load on a 48 by 40 pallet`}
+        aria-label={`Interlocked split pattern, ${TI} cases per layer, ${HI} layers high with every second layer mirrored, shown as a single-layer top view and as a rotating 3D load on a 48 by 40 pallet`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -186,7 +208,7 @@ export default function ViewSlide({ active, still, clock = null, paused = false 
             3D View
           </button>
         </div>
-        <span className="bv-hint">{is3d ? "Drag to rotate" : `Layer 1 of ${HI} · ${TI} cases`}</span>
+        <span className="bv-hint">{is3d ? "Interlocked · drag to rotate" : `Layer ${layer2 ? 2 : 1} of ${HI} · ${TI} cases`}</span>
       </div>
       <div className={`bv-dims${is3d ? " is-on" : ""}`}>48 &times; 40 &times; 50.5 in (L&times;W&times;H)</div>
       {mode !== "auto" && (

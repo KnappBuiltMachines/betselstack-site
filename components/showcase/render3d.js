@@ -3,10 +3,13 @@
 // Draws the sample load from components/showcase/sample.js:
 //   case 9.5 x 7 x 5 in, Full 48 x 40 x 5.5 in pallet,
 //   pattern #1 "Split 16/12 (0°/90°) · 90° both sides": 28 per layer,
-//   9 layers = 252 cases. No libraries. Units are inches.
+//   9 layers = 252 cases, interlocked: every second layer is the mirrored
+//   layer B and is drawn in a lighter blue so the layers are easy to tell
+//   apart. No libraries. Units are inches.
 //
-//   drawScene3D(ctx, w, h, { yaw, pitch, alpha })  - 3D view, like the app viewport
-//   drawLayer2D(ctx, w, h, { alpha })              - single-layer top view
+//   drawScene3D(ctx, w, h, { yaw, pitch, alpha })   - 3D view, like the app viewport
+//   drawLayer2D(ctx, w, h, { alpha, layer })        - single-layer top view
+//                                                     (layer 0 = A, 1 = B)
 //
 // Hidden surfaces (Nov 29 2026 rewrite). The interlocking layer has notches
 // and slots, so the load is no longer one solid block and simple face
@@ -20,10 +23,10 @@
 //     which gives a stable, correct order at every angle (no popping).
 //   - Each box paints only its camera-facing sides.
 
-import { SAMPLE, BEST } from "./sample";
+import { SAMPLE, LAYER_A, LAYER_B } from "./sample";
 
 const S = SAMPLE;
-const CELLS = BEST.cells; // [x, y, w, l]
+const CELLS = [LAYER_A, LAYER_B]; // [x, y, w, l] per case
 const LOAD_H = S.layers * S.caseH;
 const CENTER = [S.palL / 2, S.palW / 2, (S.deck + LOAD_H) / 2 + 2];
 
@@ -51,8 +54,11 @@ const PALLET_LEVELS = [
   })(),
 ];
 
-// one template layer (every layer of this load is identical)
-const LAYER = CELLS.map(([x, y, w, l]) => box(x, y, 0, w, l, S.caseH, "case"));
+// the two template layers: A (odd layers, darker) and B (even layers, lighter)
+const LAYERS = [
+  LAYER_A.map(([x, y, w, l]) => box(x, y, 0, w, l, S.caseH, "case")),
+  LAYER_B.map(([x, y, w, l]) => box(x, y, 0, w, l, S.caseH, "caseB")),
+];
 
 /* ------------------------------------------------------------------
    paint order inside one level
@@ -165,7 +171,8 @@ function norm(v) {
 }
 
 const PALETTE = {
-  case: [58, 120, 216],
+  case: [42, 98, 196], // layer A: deeper blue
+  caseB: [104, 160, 236], // layer B: lighter blue
   wood: [196, 140, 62],
   woodDark: [150, 104, 44],
 };
@@ -200,7 +207,7 @@ function drawBox(ctx, cam, b, dz0, lineW) {
   const X = x + b.dx, Y = y + b.dy, Z = z + b.dz;
   const [ex, ey, ez] = cam.eye;
   const sh = SHADES[b.kind];
-  const stroke = b.kind === "case" ? "rgba(12,24,48,.92)" : "rgba(70,44,14,.55)";
+  const stroke = b.kind === "case" || b.kind === "caseB" ? "rgba(12,24,48,.92)" : "rgba(70,44,14,.55)";
   const faces = [];
   if (ex < x) faces.push(["xmin", [[x, y, z], [x, y, Z], [x, Y, Z], [x, Y, z]]]);
   else if (ex > X) faces.push(["xmax", [[X, y, z], [X, Y, z], [X, Y, Z], [X, y, Z]]]);
@@ -260,10 +267,10 @@ export function drawScene3D(ctx, w, h, { yaw = -35, pitch = 30, alpha = 1, backg
   PALLET_LEVELS.forEach((level, i) => {
     for (const b of orderFor(`p${i}`, level, cam.vx, cam.vy)) drawBox(ctx, cam, b, 0, lw * 0.8);
   });
-  const order = orderFor("load", LAYER, cam.vx, cam.vy);
+  const orders = [orderFor("loadA", LAYERS[0], cam.vx, cam.vy), orderFor("loadB", LAYERS[1], cam.vx, cam.vy)];
   for (let layer = 0; layer < S.layers; layer++) {
     const z0 = S.deck + layer * S.caseH;
-    for (const b of order) drawBox(ctx, cam, b, z0, lw);
+    for (const b of orders[layer % 2]) drawBox(ctx, cam, b, z0, lw);
   }
   ctx.restore();
 }
@@ -280,7 +287,7 @@ function line(ctx, cam, a, b) {
 /* ------------------------------------------------------------------
    2D layer view (matches the report's layer diagram)
 ------------------------------------------------------------------- */
-export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact = false } = {}) {
+export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact = false, layer = 0 } = {}) {
   if (alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -312,13 +319,15 @@ export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact =
   ctx.font = `700 ${fs}px Inter, system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const [cx, cy, cw0, cl0] of CELLS) {
+  const top = layer % 2 ? "#78acee" : "#3a6fc4";
+  const bot = layer % 2 ? "#5a92dc" : "#26519a";
+  for (const [cx, cy, cw0, cl0] of CELLS[layer % 2]) {
     const x = x0 + cx * sc;
     const y = y0 + cy * sc;
     const cw = cw0 * sc, ch = cl0 * sc;
     const g = ctx.createLinearGradient(x, y, x, y + ch);
-    g.addColorStop(0, "#3f73c4");
-    g.addColorStop(1, "#2b579e");
+    g.addColorStop(0, top);
+    g.addColorStop(1, bot);
     ctx.fillStyle = g;
     ctx.fillRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
     ctx.strokeStyle = "#16294d";
