@@ -75,6 +75,9 @@ export default function SignupPage() {
             <div className="field">
               <label htmlFor="email">Email</label>
               <input id="email" type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required />
+              <p style={{ fontSize: 13, color: "var(--muted)", margin: "6px 0 0" }}>
+                Student or educator? Use your school email (.edu) and Betsel Stack is free.
+              </p>
             </div>
             <div className="field">
               <label htmlFor="password">Password</label>

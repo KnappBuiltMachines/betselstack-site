@@ -18,7 +18,13 @@ export async function GET() {
   if (!access.allowed) return new NextResponse("Subscription required", { status: 403 });
 
   const filePath = path.join(process.cwd(), "protected", "pallet-builder.html");
-  const html = await readFile(filePath, "utf8");
+  let html = await readFile(filePath, "utf8");
+
+  // Student Edition: mark every exported PDF "Not for Commercial Use".
+  // Injected right after jsPDF loads (its <script> tag is in <head>).
+  if (access.reason === "student") {
+    html = html.replace("</head>", '<script src="/student-edition.js"></script>\n</head>');
+  }
 
   return new NextResponse(html, {
     headers: {

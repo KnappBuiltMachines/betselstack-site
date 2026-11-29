@@ -310,6 +310,14 @@ export default function HomePage() {
             .
           </p>
           <p className="price-fine hm-price-note rv">
+            <strong>Students &amp; educators:</strong> Betsel Stack is free with a
+            school email address (.edu and other academic domains).{" "}
+            <Link href="/signup" style={{ color: "var(--amber)" }}>
+              Sign up with your school email
+            </Link>
+            .
+          </p>
+          <p className="price-fine hm-price-note rv">
             Your data is encrypted, isolated to your account, and hosted in the
             US.{" "}
             <Link href="/security" style={{ color: "var(--amber)" }}>

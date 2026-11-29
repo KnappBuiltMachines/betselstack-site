@@ -95,6 +95,21 @@ export default function TermsPage() {
           subscription begins automatically.
         </li>
         <li>
+          <strong>Student Edition.</strong> Students and educators with an
+          email address at an academic institution may use the Service free of
+          charge as &ldquo;Student Edition&rdquo; after confirming that address.
+          Student Edition is licensed for educational, academic research, and
+          teaching use only, and may not be used for commercial work, work
+          performed for pay, or work performed for or on behalf of a business
+          or client. Reports exported from Student Edition are marked
+          accordingly, and you may not remove or obscure that marking. Student
+          Edition access lasts one year from each confirmation and ends if the
+          academic email address is no longer yours or no longer on your
+          account. We may change or end Student Edition, or end a specific
+          account&rsquo;s Student Edition access if we reasonably believe it is
+          being used outside these terms.
+        </li>
+        <li>
           <strong>Subscription plans.</strong> The Service is offered on a
           monthly plan or an annual plan, at the prices shown on our pricing
           page at the time you subscribe. Payments are processed by Stripe. The

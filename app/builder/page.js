@@ -70,6 +70,19 @@ export default async function BuilderPage() {
         </div>
       )}
 
+      {access.reason === "student" && access.studentDaysLeft <= 14 && (
+        <div style={{ borderBottom: "1px solid rgba(253,180,16,0.4)", background: "rgba(253,180,16,0.1)", color: "var(--amber)", textAlign: "center", padding: "8px 16px", fontSize: 14 }}>
+          Student Edition ends in{" "}
+          <strong>
+            {access.studentDaysLeft} day{access.studentDaysLeft === 1 ? "" : "s"}
+          </strong>
+          .{" "}
+          <Link href="/account" style={{ fontWeight: 600, textDecoration: "underline" }}>
+            Confirm your school email to renew free &rarr;
+          </Link>
+        </div>
+      )}
+
       <BuilderFrame src="/api/builder" title="Pallet Pattern Creator" />
     </div>
   );

@@ -119,6 +119,13 @@ const GROUPS = [
         ],
       },
       {
+        q: "Is Betsel Stack free for students?",
+        a: [
+          "Yes. Students and educators with a school email address (.edu, .ac.uk, .edu.au and similar academic domains) get Betsel Stack Student Edition free. Sign up with your school email, click the confirmation link we send, and you have a full year of access, renewable each year while you are at school.",
+          "Student Edition includes the same tools as the paid plans. It is for coursework, research and teaching rather than paid or commercial work, so PDF reports are marked \u201cStudent Edition \u2013 Not for Commercial Use.\u201d",
+        ],
+      },
+      {
         q: "Do I need to install anything?",
         a: [
           "No. Betsel Stack runs entirely in the browser. There is nothing to download, install, or update, and no local license to administer.",

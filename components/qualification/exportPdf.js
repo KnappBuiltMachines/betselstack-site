@@ -39,8 +39,21 @@ const MUTED = [110, 116, 126];
 const LINE = [205, 209, 214];
 const SHADE = [244, 245, 247];
 
-export async function exportPlanPdf(doc, fileName, branding) {
+// Student Edition mark (see public/student-edition.js).
+function loadStudentMark() {
+  if (window.BSStudentEdition) return Promise.resolve(window.BSStudentEdition);
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "/student-edition.js";
+    s.onload = () => (window.BSStudentEdition ? resolve(window.BSStudentEdition) : reject(new Error("PDF mark failed to load")));
+    s.onerror = () => reject(new Error("Could not load the PDF library. Check your connection and try again."));
+    document.head.appendChild(s);
+  });
+}
+
+export async function exportPlanPdf(doc, fileName, branding, options = {}) {
   const JsPDF = await loadJsPdf();
+  const studentMark = options.studentEdition ? await loadStudentMark() : null;
   const B = { ...DEFAULT_BRANDING, ...(branding || {}) };
   const BRAND = hexToRgb(B.brandColor); // accent color from Report settings
   const pdf = new JsPDF({ unit: "pt", format: "letter" });
@@ -266,5 +279,7 @@ export async function exportPlanPdf(doc, fileName, branding) {
   }
 
   pdf.setProperties({ title: pdfText(`${header.planNumber} ${header.title}`), subject: pdfText(B.reportTitle), author: pdfText(B.companyName) });
+  // Between the last content line (H - 54) and the footer rule (H - 38).
+  if (studentMark) studentMark.stamp(pdf, { bottomPt: 44 });
   pdf.save(fileName || `${header.planNumber}_Rev${header.revision}.pdf`);
 }

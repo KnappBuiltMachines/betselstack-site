@@ -145,6 +145,15 @@ export default function PricingPage() {
             .
           </p>
 
+          <p className="price-fine" style={{ maxWidth: 620, margin: "12px auto 0" }}>
+            <strong>Students &amp; educators:</strong> Betsel Stack is free with a
+            school email address (.edu and other academic domains).{" "}
+            <Link href="/signup" style={{ color: "var(--amber)" }}>
+              Sign up with your school email
+            </Link>
+            .
+          </p>
+
           <TeamPricing />
         </div>
       </section>

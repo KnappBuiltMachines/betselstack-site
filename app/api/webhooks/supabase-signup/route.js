@@ -13,7 +13,8 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TRIAL_DAYS } from "@/lib/subscription";
-import { sendWelcomeEmail, sendInternalAlert, firstNameOf } from "@/lib/email";
+import { sendWelcomeEmail, sendStudentVerifyEmail, sendInternalAlert, firstNameOf } from "@/lib/email";
+import { isAcademicEmail, createStudentLink, STUDENT_LINK_HOURS } from "@/lib/student";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,6 +93,31 @@ export async function POST(req) {
 
   const start = createdAt ? new Date(createdAt).getTime() : Date.now();
   const trialEndsAt = new Date(start + TRIAL_DAYS * DAY_MS).toISOString();
+
+  // School email address: send the Student Edition confirmation instead of
+  // the trial welcome. The trial still runs, so they can start right away.
+  if (isAcademicEmail(email)) {
+    const link = await createStudentLink(id, email);
+    if (!link.error) {
+      await sendStudentVerifyEmail({
+        to: String(email).trim().toLowerCase(),
+        firstName: firstNameOf(fullName),
+        url: link.url,
+        kind: "signup",
+        linkHours: STUDENT_LINK_HOURS,
+      });
+      await sendInternalAlert({
+        subject: `New Betsel Stack student signup: ${email}`,
+        lines: [
+          `<strong>${email}</strong> created an account with a school email address.`,
+          `Name: ${fullName || "(not given)"}`,
+          "Sent the Student Edition confirmation link.",
+        ],
+      });
+      return NextResponse.json({ received: true, student: true });
+    }
+    console.error("[supabase-signup] student link failed, sending normal welcome", link.error);
+  }
 
   try {
     await sendWelcomeEmail({

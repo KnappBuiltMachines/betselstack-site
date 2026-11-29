@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess, getActiveSubscription } from "@/lib/subscription";
 import BillingButtons from "@/components/BillingButtons";
 import TeamMembers from "@/components/TeamMembers";
+import StudentVerifyButton from "@/components/StudentVerifyButton";
+import { isAcademicEmail, getStudentRecord, STUDENT_RENEW_DAYS_BEFORE } from "@/lib/student";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My Account" };
@@ -51,13 +53,46 @@ function PlanPicker() {
   );
 }
 
+// Messages after clicking a Student Edition email link (?student=...).
+const STUDENT_NOTICES = {
+  verified: { ok: true, text: "School email confirmed. Student Edition is on \u2014 Betsel Stack is free for you for the next year." },
+  expired: { ok: false, text: "That confirmation link has expired. Send yourself a new one below." },
+  used: { ok: false, text: "That confirmation link was already used. Send yourself a new one below if you still need it." },
+  invalid: { ok: false, text: "That confirmation link isn't valid. Send yourself a new one below." },
+  email_changed: { ok: false, text: "Your account email changed after that link was sent, so it can't be used." },
+  store_failed: { ok: false, text: "Something went wrong confirming your email. Please try the link again." },
+};
+
+/**
+ * Student Edition offer, shown to people with a school email address who
+ * don't have a paid plan and aren't verified (or whose year has run out).
+ */
+function StudentOffer({ lapsed }) {
+  return (
+    <div className="plan-option plan-option--feature" style={{ marginTop: 16 }}>
+      <span className="price-badge" style={{ marginBottom: 12 }}>
+        Students &amp; educators
+      </span>
+      <p style={{ margin: "0 0 8px", fontWeight: 600 }}>
+        {lapsed ? "Renew your free Student Edition" : "Betsel Stack is free with your school email"}
+      </p>
+      <p className="plan-option__note">
+        {lapsed
+          ? "Your Student Edition year has ended. Confirm your school email again for another free year."
+          : "Confirm your school email and get a full year free, renewable while you're at school. For coursework, research and teaching. PDF reports are marked Student Edition \u2013 Not for Commercial Use."}
+      </p>
+      <StudentVerifyButton />
+    </div>
+  );
+}
+
 const STATUS_LABELS = {
   active: "Active",
   trialing: "Active",
   past_due: "Payment failed",
 };
 
-export default async function AccountPage() {
+export default async function AccountPage({ searchParams }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -67,11 +102,30 @@ export default async function AccountPage() {
   const sub = await getActiveSubscription(supabase, user.id);
   const access = await getAccess(supabase, user.id);
 
+  const params = (await searchParams) || {};
+  const studentNotice = STUDENT_NOTICES[params.student] || null;
+  const academic = isAcademicEmail(user.email);
+  const studentRec = academic && !sub && access.reason !== "team" ? await getStudentRecord(user.id, user.email) : null;
+  const showStudentOffer = academic && !sub && access.reason !== "team" && access.reason !== "student";
+
   return (
     <section className="auth-wrap">
       <div className="auth-card">
         <h1>My account</h1>
         <p className="sub">{user.email}</p>
+
+        {studentNotice && (
+          <p
+            className="auth-note"
+            style={{
+              borderStyle: "solid",
+              color: studentNotice.ok ? "var(--amber)" : "#ff8a8a",
+              borderColor: studentNotice.ok ? "var(--amber)" : "rgba(255,107,107,0.5)",
+            }}
+          >
+            {studentNotice.text}
+          </p>
+        )}
 
         {access.allowed && (
           <>
@@ -127,8 +181,30 @@ export default async function AccountPage() {
               Questions about your access go to the account owner.
             </p>
           </div>
+        ) : access.reason === "student" ? (
+          <div>
+            <p>Status: <strong style={amber}>Student Edition &mdash; free</strong></p>
+            <p style={{ color: "var(--muted)" }}>
+              Confirmed for {studentRec?.email || user.email} through{" "}
+              {new Date(access.studentExpiresAt).toLocaleDateString()}. We&rsquo;ll email
+              you a one-click renewal link two weeks before then.
+            </p>
+            <p style={{ color: "var(--muted)" }}>
+              Student Edition is for coursework, research and teaching. PDF reports are
+              marked &ldquo;Student Edition &ndash; Not for Commercial Use.&rdquo; Using
+              Betsel Stack for paid work?{" "}
+              <Link href="/subscribe" style={amber}>Subscribe</Link>.
+            </p>
+            {access.studentDaysLeft <= STUDENT_RENEW_DAYS_BEFORE * 2 && (
+              <div style={{ marginTop: 14 }}>
+                <StudentVerifyButton label="Renew now — email me a link" variant="ghost" />
+              </div>
+            )}
+          </div>
         ) : access.reason === "trial" ? (
           <div>
+            {showStudentOffer && <StudentOffer lapsed={!!studentRec} />}
+            <div style={{ marginTop: showStudentOffer ? 22 : 0 }}>
             <p>Status: <strong style={amber}>Free trial</strong></p>
             <p>
               <strong style={amber}>
@@ -143,6 +219,7 @@ export default async function AccountPage() {
               trial ends.
             </p>
             <PlanPicker />
+            </div>
           </div>
         ) : (
           <div>
@@ -154,6 +231,7 @@ export default async function AccountPage() {
             <p style={{ color: "var(--muted)" }}>
               Pick a plan to unlock the Pallet Pattern Creator.
             </p>
+            {showStudentOffer && <StudentOffer lapsed={!!studentRec} />}
             <PlanPicker />
           </div>
         )}

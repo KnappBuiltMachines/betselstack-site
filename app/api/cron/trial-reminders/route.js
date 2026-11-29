@@ -99,11 +99,23 @@ export async function GET(req) {
     teamEmails = new Set((teamRows || []).map((r) => r.email));
   }
 
+  // Also exclude verified Student Edition accounts (free, nothing to end).
+  const { data: studentRows, error: studentError } = await admin
+    .from("student_status")
+    .select("user_id")
+    .in("user_id", ids)
+    .gt("expires_at", new Date(now).toISOString());
+  if (studentError) {
+    console.error("[trial-cron] student query failed", studentError);
+    return NextResponse.json({ error: "Query failed" }, { status: 500 });
+  }
+  const students = new Set((studentRows || []).map((r) => r.user_id));
+
   let sent = 0;
   let skipped = 0;
 
   for (const profile of candidates) {
-    if (subscribed.has(profile.id) || teamEmails.has((profile.email || "").trim().toLowerCase())) {
+    if (subscribed.has(profile.id) || students.has(profile.id) || teamEmails.has((profile.email || "").trim().toLowerCase())) {
       skipped += 1;
       continue;
     }

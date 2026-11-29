@@ -25,7 +25,7 @@ const STATUS_HELP = {
   obsolete: "Obsolete — kept for the record. Create a new revision to reuse it.",
 };
 
-export default function PlanViewer({ initialPlan }) {
+export default function PlanViewer({ initialPlan, studentEdition = false }) {
   const router = useRouter();
   const [plan, setPlan] = useState(initialPlan);
   const [busy, setBusy] = useState("");
@@ -110,7 +110,7 @@ export default function PlanViewer({ initialPlan }) {
     setErr("");
     try {
       const safe = (plan.title || "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "_").slice(0, 60);
-      await exportPlanPdf(doc, `${plan.plan_number}_Rev${plan.revision}${safe ? "_" + safe : ""}.pdf`, branding);
+      await exportPlanPdf(doc, `${plan.plan_number}_Rev${plan.revision}${safe ? "_" + safe : ""}.pdf`, branding, { studentEdition });
     } catch (e) {
       setErr(e.message);
     }
