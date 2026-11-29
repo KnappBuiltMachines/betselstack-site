@@ -12,8 +12,19 @@
 //   - Swipe / trackpad-scroll sideways, use the arrows, or pick a tab.
 //   - Advances on its own; the active tab shows a progress bar.
 //     Hovering pauses it. Touching or dragging inside the frame stops it.
-//   - Nothing runs while the showcase is off screen.
+//   - Nothing runs while the showcase is off screen or the tab is hidden.
 //   - Reduced motion: no auto-advance, every slide shows its finished state.
+//
+// Timing (Nov 29 2026 flicker fix). ONE clock here drives every slide and the
+// progress bar, so they can never drift apart:
+//   - Hover, an off-screen showcase, or a hidden tab pause the clock, the bar
+//     and the slide together (before, the bar paused but the slides kept
+//     looping and restarted mid-slide).
+//   - The slide that is leaving keeps its finished frame while it slides out,
+//     and the next slide waits on its first frame (no blank flashes).
+//   - Scroll events from our own smooth scrolling are ignored, so passing over
+//     slides on the way back to slide 1 no longer switches them on and off.
+//   - After the visitor takes over, a slide plays once and holds its last frame.
 //
 // Styled by app/showcase.css (sc- / bi- / bo- / bv- / br- classes).
 
@@ -59,14 +70,28 @@ const SLIDES = [
   },
 ];
 
+const FRAME_MS = 33; // React re-renders at ~30 fps; the 3D canvas reads the clock every frame
+
 export default function HomeShowcase() {
   const root = useRef(null);
   const track = useRef(null);
   const [idx, setIdx] = useState(0);
+  const [t, setT] = useState(0);
   const [visible, setVisible] = useState(false);
   const [hover, setHover] = useState(false);
   const [auto, setAuto] = useState(true);
   const [still, setStill] = useState(false);
+
+  // live values for the animation loop and event handlers
+  const idxRef = useRef(0);
+  const clock = useRef(0); // ms into the current slide
+  const prev = useRef({ i: -1, t: 0 }); // slide that is sliding out, frozen
+  const autoRef = useRef(true);
+  const pausedRef = useRef(true);
+  const programmatic = useRef(null); // { target, timer } while we scroll the track ourselves
+
+  autoRef.current = auto;
+  pausedRef.current = hover || !visible;
 
   // scale the 760 x 600 design canvas to the frame, watch visibility
   useEffect(() => {
@@ -74,49 +99,125 @@ export default function HomeShowcase() {
     const tr = track.current;
     if (!el || !tr) return;
     setStill(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    let lastW = tr.clientWidth;
+    el.style.setProperty("--k", String(lastW / 760));
     const ro = new ResizeObserver(() => {
-      el.style.setProperty("--k", String(tr.clientWidth / 760));
+      const w = tr.clientWidth;
+      if (!w || w === lastW) return;
+      lastW = w;
+      el.style.setProperty("--k", String(w / 760));
+      // keep the current slide in place when the frame changes size
+      holdScroll(idxRef.current);
+      tr.scrollTo({ left: idxRef.current * w });
     });
     ro.observe(tr);
-    const io = new IntersectionObserver(([e]) => setVisible(e.isIntersecting), { threshold: 0.2 });
+    let onScreen = false;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        onScreen = e.isIntersecting;
+        setVisible(onScreen && document.visibilityState === "visible");
+      },
+      { threshold: 0.2 }
+    );
     io.observe(el);
-    const onVis = () => setVisible(document.visibilityState === "visible" && isOnScreen(el));
+    const onVis = () => setVisible(onScreen && document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVis);
     return () => {
       ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", onVis);
+      clearTimeout(programmatic.current?.timer);
     };
   }, []);
 
-  const go = useCallback((i) => {
-    const tr = track.current;
-    if (!tr) return;
-    const n = (i + SLIDES.length) % SLIDES.length;
-    tr.scrollTo({ left: n * tr.clientWidth, behavior: "smooth" });
+  // ignore scroll events from our own scrolling until it settles
+  function holdScroll(target) {
+    clearTimeout(programmatic.current?.timer);
+    programmatic.current = {
+      target,
+      timer: setTimeout(() => (programmatic.current = null), 900),
+    };
+  }
+
+  // make slide n the current one; the old one keeps its last frame
+  const select = useCallback((n) => {
+    if (n === idxRef.current) return;
+    prev.current = { i: idxRef.current, t: clock.current };
+    idxRef.current = n;
+    clock.current = 0;
     setIdx(n);
+    setT(0);
   }, []);
+
+  const go = useCallback(
+    (i) => {
+      const tr = track.current;
+      if (!tr) return;
+      const n = (i + SLIDES.length) % SLIDES.length;
+      holdScroll(n);
+      tr.scrollTo({ left: n * tr.clientWidth, behavior: "smooth" });
+      select(n);
+    },
+    [select]
+  );
 
   const onScroll = () => {
     const tr = track.current;
     if (!tr || !tr.clientWidth) return;
+    const p = programmatic.current;
+    if (p) {
+      // our own scroll: done once it reaches the target
+      if (Math.abs(tr.scrollLeft - p.target * tr.clientWidth) < 2) {
+        clearTimeout(p.timer);
+        programmatic.current = null;
+      }
+      return;
+    }
     const n = Math.round(tr.scrollLeft / tr.clientWidth);
-    if (n !== idx && n >= 0 && n < SLIDES.length) setIdx(n);
+    if (n >= 0 && n < SLIDES.length) select(n);
   };
 
-  // keep the right slide in place when the frame is resized
+  // the one clock
   useEffect(() => {
-    const tr = track.current;
-    if (!tr) return;
-    const ro = new ResizeObserver(() => {
-      tr.scrollTo({ left: idx * tr.clientWidth });
-    });
-    ro.observe(tr);
-    return () => ro.disconnect();
-  }, [idx]);
+    if (still) return;
+    let raf = 0;
+    let last = performance.now();
+    let lastPaint = 0;
+    const tick = (now) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      if (!pausedRef.current) {
+        const ms = SLIDES[idxRef.current].ms;
+        clock.current += dt;
+        if (clock.current >= ms) {
+          if (autoRef.current) {
+            clock.current = ms;
+            go(idxRef.current + 1);
+          } else {
+            clock.current = ms - 1; // visitor is in control: hold the last frame
+          }
+        }
+      }
+      if (now - lastPaint >= FRAME_MS) {
+        lastPaint = now;
+        setT((v) => (v === clock.current ? v : clock.current));
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [still, go]);
 
-  const running = auto && !still && visible;
-  const paused = hover;
+  const stopAuto = () => setAuto(false);
+
+  const timeFor = (i) => {
+    if (still) return SLIDES[i].ms - 1;
+    if (i === idx) return t;
+    if (i === prev.current.i) return prev.current.t;
+    return 0;
+  };
+
+  const paused = hover || !visible;
 
   return (
     <div
@@ -132,13 +233,19 @@ export default function HomeShowcase() {
           className="sc-track"
           ref={track}
           onScroll={onScroll}
-          onPointerDown={() => setAuto(false)}
+          onPointerDown={stopAuto}
           onWheel={(e) => {
-            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) setAuto(false);
+            if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) stopAuto();
           }}
         >
           {SLIDES.map((s, i) => {
-            const on = i === idx && visible;
+            const props = {
+              active: i === idx,
+              still,
+              t: timeFor(i),
+              clock: i === idx && !still ? clock : null,
+              paused,
+            };
             return (
               <section
                 key={s.tab}
@@ -148,10 +255,10 @@ export default function HomeShowcase() {
                 aria-hidden={i !== idx}
               >
                 {s.canvas ? (
-                  <s.Comp active={on} still={still} />
+                  <s.Comp {...props} />
                 ) : (
                   <div className="sc-design">
-                    <s.Comp active={on} still={still} />
+                    <s.Comp {...props} />
                   </div>
                 )}
               </section>
@@ -159,12 +266,22 @@ export default function HomeShowcase() {
           })}
         </div>
 
-        <button type="button" className="sc-arrow sc-arrow--prev" aria-label="Previous" onClick={() => go(idx - 1)}>
+        <button
+          type="button"
+          className="sc-arrow sc-arrow--prev"
+          aria-label="Previous"
+          onClick={() => go(idx - 1)}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" />
           </svg>
         </button>
-        <button type="button" className="sc-arrow sc-arrow--next" aria-label="Next" onClick={() => go(idx + 1)}>
+        <button
+          type="button"
+          className="sc-arrow sc-arrow--next"
+          aria-label="Next"
+          onClick={() => go(idx + 1)}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9 5l7 7-7 7" />
           </svg>
@@ -189,14 +306,12 @@ export default function HomeShowcase() {
               onClick={() => go(i)}
             >
               <span className="sc-bar">
-                {i === idx && running ? (
+                {i === idx && (
                   <i
-                    key={`${idx}-${s.ms}`}
-                    style={{ animationDuration: `${s.ms}ms` }}
-                    onAnimationEnd={() => go(idx + 1)}
+                    style={{
+                      transform: `scaleX(${auto && !still ? Math.min(1, t / s.ms) : 1})`,
+                    }}
                   />
-                ) : (
-                  i === idx && <i className="is-full" />
                 )}
               </span>
               {s.tab}
@@ -206,9 +321,4 @@ export default function HomeShowcase() {
       </ol>
     </div>
   );
-}
-
-function isOnScreen(el) {
-  const r = el.getBoundingClientRect();
-  return r.bottom > 0 && r.top < window.innerHeight;
 }

@@ -4,10 +4,11 @@
 // Slide 1 of the home showcase: a faithful recreation of the pallet builder's
 // input panels (project, pallet size, load constraints, case dimensions,
 // trailer configuration, stacking). Values type themselves in, then the
-// panel "generates" ranked patterns and the loop starts over.
+// panel "generates" ranked patterns. Sample job: see ./sample.js.
 // Drawn on a fixed 760 x 600 design canvas; HomeShowcase scales it to fit.
+// t (ms) comes from the showcase clock in HomeShowcase.js.
 
-import { useClock } from "./useClock";
+import { SAMPLE, TI, HI, TOTAL } from "./sample";
 
 export const INPUT_MS = 11800;
 const CH = 38; // ms per typed character
@@ -18,9 +19,9 @@ const TYPE = [
   ["desc", 1450, "12pk 12ct Eggs Organic"],
   ["notes", 2450, "Regular 3 top / 2 middle / 3 bottom stretch wrapping"],
   ["maxStack", 5750, "52"],
-  ["caseL", 6250, "9.5"],
-  ["caseW", 6650, "8"],
-  ["caseH", 6950, "5"],
+  ["caseL", 6250, String(SAMPLE.caseL)],
+  ["caseW", 6650, String(SAMPLE.caseW)],
+  ["caseH", 6950, String(SAMPLE.caseH)],
 ];
 // fields that are only focused (left blank on purpose)
 const FOCUS = [
@@ -57,8 +58,7 @@ function Field({ k, t, act, placeholder, area, spin, small }) {
   );
 }
 
-export default function InputSlide({ active, still }) {
-  const t = useClock(active, INPUT_MS, still);
+export default function InputSlide({ t = 0, still }) {
   const act = still ? null : activeKey(t);
   const palletOn = t >= T_PALLET;
   const trailerOn = t >= T_TRAILER;
@@ -169,7 +169,7 @@ export default function InputSlide({ active, still }) {
       {/* generate overlay */}
       <div className={`bi-gen${gen ? " is-on" : ""}`}>
         <div className="bi-gen-card">
-          <p>{genP < 1 ? "Generating ranked patterns…" : "25 cases / layer · 9 high · 225 cases"}</p>
+          <p>{genP < 1 ? "Generating ranked patterns…" : `${TI} cases / layer · ${HI} high · ${TOTAL} cases`}</p>
           <span className="bi-gen-bar">
             <i style={{ transform: `scaleX(${genP})` }} />
           </span>

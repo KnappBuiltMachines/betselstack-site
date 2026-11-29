@@ -143,11 +143,10 @@
   width: 100%;
   background: var(--amber);
   transform-origin: left;
-  animation: sc-fill linear both;
+  /* width is set from the showcase clock (HomeShowcase.js), so it pauses
+     and resumes exactly with the slides */
+  transform: scaleX(0);
 }
-.sc-bar i.is-full { animation: none; }
-.sc.is-paused .sc-bar i { animation-play-state: paused; }
-@keyframes sc-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 /* ============================================================
    1. INPUT — recreation of the builder's input panels
@@ -417,7 +416,7 @@
 }
 .bo-row {
   display: grid;
-  grid-template-columns: 34px 62px 1fr 40px 40px 52px 128px;
+  grid-template-columns: 30px 60px 1fr 30px 26px 40px 104px;
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
@@ -460,13 +459,13 @@
 }
 .is-pick .bo-rank { background: var(--amber); color: #1a1205; }
 .bo-mini { width: 56px; height: auto; display: block; }
-.bo-name { font-family: var(--display); font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.bo-name { font-family: var(--display); font-weight: 600; font-size: 12.5px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 7px; white-space: nowrap; min-width: 0; }
 .bo-best {
   font-style: normal;
   font-family: var(--body);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: #1a1205;
   background: var(--amber);
@@ -480,8 +479,8 @@
 .bo-eff i {
   display: block;
   height: 6px;
-  max-width: 62px;
-  flex: 0 0 62px;
+  max-width: 40px;
+  flex: 0 0 40px;
   border-radius: 6px;
   background: linear-gradient(90deg, #22262c 0 0) no-repeat;
   position: relative;
@@ -497,7 +496,6 @@
   transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s;
 }
 .bo-row.is-in .bo-eff i::before { transform: scaleX(var(--p, 1)); }
-.bo-eff i { width: 62px; }
 .bo-foot {
   margin-top: auto;
   display: flex;
@@ -674,7 +672,13 @@
   background: #0b0d10;
 }
 .br-cam { position: absolute; left: 0; top: 0; width: 446px; height: 560px; transform-origin: 0 0; }
-.br.is-run .br-cam { animation: br-cam 12.5s cubic-bezier(0.65, 0, 0.35, 1) both; }
+/* the report animations are scrubbed by the showcase clock: paused, with a
+   negative delay of --t ms (set on .br by ReportSlide.js), so they pause,
+   resume and restart exactly with the slide */
+.br:not(.is-still) .br-cam {
+  animation: br-cam 12.5s cubic-bezier(0.65, 0, 0.35, 1) both paused;
+  animation-delay: calc(var(--t, 0) * -1ms);
+}
 .br-page {
   position: absolute;
   left: 25px;
@@ -734,7 +738,10 @@
 .br-foot { left: 30px; right: 30px; top: 808px; border-top: 1px solid #e3e3e3; padding-top: 8px; display: flex; gap: 190px; font-size: 6px; color: #999; }
 
 /* sections build in once the slide runs */
-.br.is-run .br-in { animation: br-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: var(--d, 0s); }
+.br:not(.is-still) .br-in {
+  animation: br-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both paused;
+  animation-delay: calc(var(--d, 0s) - var(--t, 0) * 1ms);
+}
 @keyframes br-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 .br-scan {
   position: absolute;
@@ -746,7 +753,10 @@
   opacity: 0;
   pointer-events: none;
 }
-.br.is-run .br-scan { animation: br-scan 1.6s ease-out 0.1s both; }
+.br:not(.is-still) .br-scan {
+  animation: br-scan 1.6s ease-out both paused;
+  animation-delay: calc(0.1s - var(--t, 0) * 1ms);
+}
 @keyframes br-scan { 0% { opacity: 1; transform: translateY(-70px); } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(560px); } }
 
 /* ---------- small screens ---------- */

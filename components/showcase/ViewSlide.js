@@ -5,9 +5,16 @@
 // Auto mode loops: single-layer top view -> camera tilts down into 3D ->
 // full orbit around the load -> rises back to the top view.
 // Visitors can pick 2D or 3D, and drag the 3D view to look from any angle.
+// Sample load: see ./sample.js (pattern #1, 28 per layer, 9 high).
+//
+// Timing: while the showcase is auto-playing, the camera follows the shared
+// showcase clock (`clock` ref from HomeShowcase.js), read every frame, so the
+// tour pauses on hover and always lines up with the progress bar. With no
+// clock (the visitor took over and pressed "Auto tour") it loops on its own.
 
 import { useEffect, useRef, useState } from "react";
 import { drawScene3D, drawLayer2D } from "./render3d";
+import { TI, HI } from "./sample";
 
 export const VIEW_MS = 14000;
 
@@ -33,18 +40,20 @@ function autoCam(t) {
   return { b: 1 - smooth((t - 13300) / 500), yaw: -398 + 38 * p, pitch: 28 + (TOP - 28) * p };
 }
 
-export default function ViewSlide({ active, still }) {
+export default function ViewSlide({ active, still, clock = null, paused = false }) {
   const wrap = useRef(null);
   const canvas = useRef(null);
-  const st = useRef({ mode: "auto", t: 0, yaw: -38, pitch: 28, b: 1, drag: null, idle: 0 });
+  // starts on the 2D top view, which is the first frame of the tour
+  const st = useRef({ mode: "auto", t: 0, yaw: 0, pitch: TOP, b: 0, drag: null, idle: 0 });
   const [mode, setMode] = useState("auto");
   const [is3d, setIs3d] = useState(false);
+  const live = useRef({ clock, paused });
+  live.current = { clock, paused };
 
-  // a fresh loop every time this slide comes on screen
+  // a fresh tour every time this slide becomes the current one
   useEffect(() => {
     if (active) {
-      st.current.mode = "auto";
-      st.current.t = 0;
+      Object.assign(st.current, { mode: "auto", t: 0, drag: null, ...autoCam(0) });
       setMode("auto");
     }
   }, [active]);
@@ -85,8 +94,10 @@ export default function ViewSlide({ active, still }) {
       const dt = Math.min(64, now - last);
       last = now;
       const s = st.current;
+      const { clock: ck, paused: hold } = live.current;
       if (s.mode === "auto") {
-        s.t = (s.t + dt) % VIEW_MS;
+        if (ck) s.t = Math.min(VIEW_MS - 1, Math.max(0, ck.current));
+        else if (!hold) s.t = (s.t + dt) % VIEW_MS;
         const c = autoCam(s.t);
         s.b = c.b;
         s.yaw = c.yaw;
@@ -160,7 +171,7 @@ export default function ViewSlide({ active, still }) {
         ref={canvas}
         className="bv-canvas"
         role="img"
-        aria-label="100% Column Stack pattern, 25 cases per layer, shown as a single-layer top view and as a rotating 3D load on a 48 by 40 pallet"
+        aria-label={`Interlocking split pattern, ${TI} cases per layer, ${HI} layers high, shown as a single-layer top view and as a rotating 3D load on a 48 by 40 pallet`}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -175,7 +186,7 @@ export default function ViewSlide({ active, still }) {
             3D View
           </button>
         </div>
-        <span className="bv-hint">{is3d ? "Drag to rotate" : "Layer 1 of 9 · 25 cases"}</span>
+        <span className="bv-hint">{is3d ? "Drag to rotate" : `Layer 1 of ${HI} · ${TI} cases`}</span>
       </div>
       <div className={`bv-dims${is3d ? " is-on" : ""}`}>48 &times; 40 &times; 50.5 in (L&times;W&times;H)</div>
       {mode !== "auto" && (

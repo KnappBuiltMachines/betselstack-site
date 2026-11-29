@@ -1,27 +1,18 @@
-// app/software/page.js
-// =============================================================================
-// Replaces the ENTIRE contents of app/software/page.js.
-//
-// BEFORE THIS WORKS:
-//   1. The demo video lives at /public/betsel-software-tour.mp4 with poster
-//      /public/betsel-software-tour-poster.jpg. The <video> below points there.
-//   2. Your existing screenshots stay where they are (/screenshots/*.jpg).
-//
-// NAV + FOOTER: this file is just the page body. Your site nav and footer come
-// from app/layout.js, so they are NOT in here — they'll still show up. If after
-// deploying you find your nav/footer disappeared, it means your OLD page.js had
-// them inline; send it over and I'll add them back. (Easy fix, low risk.)
-//
-// WHAT'S NEW: only the two blocks marked  /* NEW ... */  below — the demo video
-// and the 4-step flow ribbon. Everything else is your current page content.
-// =============================================================================
-
-import { LoopVideo } from '@/components/HomeMotion';
+// app/software/page.js — Stack Software page
+// Nov 29 2026: both videos removed (the looping product clip and the
+// "See it run" demo tour). The page now reads top to bottom as:
+//   1. Hero            what it is, who it is for
+//   2. How it works    the four steps (#how)
+//   3. Inside the software  screenshots + the benefit of each tool
+//   4. In the toolkit  everything else, at a glance
+//   5. Desktop & mobile
+//   6. Trial CTA
+// Nav and footer come from app/layout.js.
 
 export const metadata = {
   title: 'Stack Software',
   description:
-    'See the Pallet Pattern Creator in action: build a pattern, check it in 3D, load the trailer, and export a report. Try it free for 7 days.',
+    'Pallet pattern software for packaging engineers: enter a case and pallet, get ranked patterns, check the load in 3D, plan the trailer, and export a branded report. Try it free for 7 days.',
   alternates: { canonical: '/software' },
 };
 
@@ -66,43 +57,9 @@ export default function SoftwarePage() {
 .bs-sw .btn-ghost{border-color:var(--line);color:var(--text);background:var(--panel)}
 .bs-sw .btn-ghost:hover{border-color:var(--muted);background:var(--panel-2)}
 
-/* looping product clip (moved here from the home page, Oct 30 2026) */
-.bs-sw .loop{padding:0 0 64px}
-.bs-sw .loop-frame{max-width:1040px;margin:0 auto;border-radius:18px;overflow:hidden;
-  border:1px solid var(--line);background:#000;
-  box-shadow:0 60px 160px -60px rgba(251,169,15,.38),0 0 0 1px rgba(251,169,15,.06)}
-.bs-sw .lv{position:relative}
-.bs-sw .lv video{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#000}
-.bs-sw .lv-btn{position:absolute;right:14px;top:14px;width:36px;height:36px;display:grid;place-items:center;
-  border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(11,12,14,.62);
-  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:var(--text);cursor:pointer;
-  opacity:.7;transition:opacity .2s,background .2s}
-.bs-sw .lv:hover .lv-btn,.bs-sw .lv-btn:focus-visible{opacity:1}
-.bs-sw .lv-btn:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-.bs-sw .loop-steps{list-style:none;margin:22px auto 0;padding:0;display:flex;flex-wrap:wrap;
-  justify-content:center;gap:8px 22px;color:var(--muted);font-size:14px}
-.bs-sw .loop-steps b{color:var(--amber);font-family:var(--mono);font-weight:700;margin-right:6px}
-@media(max-width:720px){.bs-sw .loop-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  max-width:340px;text-align:left}.bs-sw .lv-btn{right:10px;top:10px;width:32px;height:32px}}
-
-/* NEW: video showcase */
-.bs-sw .show{padding:18px 0 12px}
-.bs-sw .show .head{text-align:center;max-width:60ch;margin:0 auto}
-.bs-sw .show h2{font-family:var(--disp);font-weight:700;font-size:clamp(24px,3.6vw,36px);
-  letter-spacing:-.015em;margin:12px 0 0}
-.bs-sw .show .head p{color:var(--muted);font-size:16px;margin:14px auto 0;max-width:54ch}
-.bs-sw .monitor{margin:30px auto 0;max-width:960px;border:1px solid var(--line);
-  border-radius:14px;overflow:hidden;background:var(--panel);
-  box-shadow:0 40px 120px -45px rgba(0,0,0,.85), 0 0 0 1px rgba(251,169,15,.06)}
-.bs-sw .chrome{display:flex;align-items:center;gap:8px;padding:11px 16px;
-  border-bottom:1px solid var(--line);background:#101214}
-.bs-sw .dot{width:11px;height:11px;border-radius:50%}
-.bs-sw .dot.r{background:#ef5f56}.bs-sw .dot.y{background:#f5bf4f}.bs-sw .dot.g{background:#62c554}
-.bs-sw .chrome .title{margin-left:10px;font-family:var(--mono);font-size:11.5px;
-  letter-spacing:.14em;color:var(--muted-2)}
-.bs-sw .monitor video{width:100%;display:block;background:#000}
-
-/* NEW: 4-step flow ribbon */
+/* how it works: 4-step flow */
+.bs-sw .how{padding:8px 0 24px}
+.bs-sw .how .sec-head h2{font-size:clamp(24px,3.6vw,34px)}
 .bs-sw .flow{list-style:none;margin:34px auto 0;padding:0;max-width:1000px;
   display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .bs-sw .flow li{background:var(--panel);border:1px solid var(--line);border-radius:13px;
@@ -189,7 +146,7 @@ export default function SoftwarePage() {
       />
 
       <main>
-        {/* HERO (your existing copy) */}
+        {/* HERO */}
         <section className="hero">
           <div className="wrap">
             <div className="eyebrow">Betsel Stack™</div>
@@ -201,68 +158,25 @@ export default function SoftwarePage() {
               tool.
             </p>
             <p className="lede">
-              Betsel Stack™ goes far beyond traditional Ti-Hi calculations. Create
-              uniform patterns from a single case size or mixed-case patterns with
-              several, use full, half, or quarter pallets or any custom footprint, and
-              plan trailer loads for 53′ reefers, 53′ dry vans, 48′ trailers, or custom
-              dimensions, without lengthy onboarding or enterprise-level complexity.
+              Go beyond a basic Ti-Hi calculation: uniform or mixed-case patterns on
+              full, half, quarter, or custom pallets, and trailer loads for 53′ reefers,
+              53′ dry vans, 48′ trailers, or custom sizes, with no install and no
+              lengthy onboarding.
             </p>
             <div className="cta-row">
               <a className="btn btn-primary" href="/signup">Start 7-day free trial →</a>
-              <a className="btn btn-ghost" href="#watch">Watch the demo</a>
+              <a className="btn btn-ghost" href="#how">See how it works</a>
             </div>
           </div>
         </section>
 
-        {/* ============ LOOPING PRODUCT CLIP (moved from home page) ============ */}
-        <section className="loop" aria-label="Betsel Stack product clip">
+        {/* HOW IT WORKS */}
+        <section className="how" id="how">
           <div className="wrap">
-            <div className="loop-frame">
-              <LoopVideo
-                src="/betsel-home-loop.mp4"
-                poster="/betsel-home-loop-poster.jpg"
-                label="Betsel Stack in use: size a case, generate pallet patterns, compare them in 3D, plan the truck load, and export a branded report"
-                eager
-                control
-              />
+            <div className="sec-head">
+              <div className="eyebrow">How it works</div>
+              <h2>From case size to finished report in four steps</h2>
             </div>
-            <ol className="loop-steps" aria-label="What the video shows">
-              <li><b>01</b> Size the case</li>
-              <li><b>02</b> Generate patterns</li>
-              <li><b>03</b> Compare in 3D</li>
-              <li><b>04</b> Rotate &amp; inspect</li>
-              <li><b>05</b> Plan the truck</li>
-              <li><b>06</b> Export a report</li>
-            </ol>
-          </div>
-        </section>
-
-        {/* ============ NEW BLOCK 1: DEMO VIDEO ============ */}
-        <section className="show" id="watch">
-          <div className="wrap">
-            <div className="head">
-              <div className="eyebrow">See it run</div>
-              <h2>From case size to finished report</h2>
-              <p>
-                Watch a real pallet get built, checked in 3D, loaded into a trailer, and
-                exported as a report — press play for the full guided tour.
-              </p>
-            </div>
-            <div className="monitor">
-              <div className="chrome">
-                <span className="dot r" /><span className="dot y" /><span className="dot g" />
-                <span className="title">PALLET PATTERN BUILDER — LIVE SESSION</span>
-              </div>
-              <video
-                src="/betsel-software-tour.mp4"
-                poster="/betsel-software-tour-poster.jpg"
-                controls
-                preload="metadata"
-                playsInline
-              />
-            </div>
-
-            {/* ============ NEW BLOCK 2: SIMPLE 4-STEP FLOW ============ */}
             <ol className="flow">
               <li>
                 <div className="n">01</div>
@@ -290,39 +204,16 @@ export default function SoftwarePage() {
             </ol>
           </div>
         </section>
-        {/* ============ END NEW BLOCKS ============ */}
 
-        {/* IN THE TOOLKIT (your existing content) */}
+        {/* INSIDE THE SOFTWARE: each tool and what it does for you */}
         <section className="section">
           <div className="wrap">
             <div className="sec-head">
-              <div className="eyebrow">In the toolkit</div>
-              <h2>Focused by design. Powerful where it matters.</h2>
-              <p>
-                Every tool is grounded in how packaging is actually designed,
-                manufactured, warehoused, and shipped. Nothing you won&rsquo;t use.
-              </p>
-            </div>
-            <div className="grid">
-              <div className="card"><h4>Deeper customization</h4><p>Build patterns the way your spec demands, not the way a template forces.</p></div>
-              <div className="card"><h4>Standard &amp; custom pallets</h4><p>Full 48×40, half, and quarter pallets, or any custom footprint up to oversized.</p></div>
-              <div className="card"><h4>Real-time 3D</h4><p>Inspect the load and pattern from any angle before production.</p></div>
-              <div className="card"><h4>Overhang &amp; height limits</h4><p>Set a maximum load height and see length and width overhang for every pattern.</p></div>
-              <div className="card"><h4>Case Size Calculator</h4><p>Size a case from its primary package, flute, and count, then compare it on the pallet.</p></div>
-              <div className="card"><h4>Custom reports</h4><p>Branded reports, custom-generated to meet your company&rsquo;s standards.</p></div>
-            </div>
-          </div>
-        </section>
-
-        {/* INSIDE THE SOFTWARE (your existing deep-dive) */}
-        <section className="section" style={{ paddingTop: 0 }}>
-          <div className="wrap">
-            <div className="sec-head">
-              <div className="eyebrow">See it in action</div>
+              <div className="eyebrow">Why engineers use it</div>
               <h2>Inside the software</h2>
               <p>
-                A look at the actual tools your team uses every day — from the pattern
-                engine to layer-by-layer build maps.
+                The tools you use every day, and the time and rework each one saves
+                you, from the pattern engine to the finished report.
               </p>
             </div>
 
@@ -428,6 +319,28 @@ export default function SoftwarePage() {
           </div>
         </section>
 
+        {/* IN THE TOOLKIT: everything else at a glance */}
+        <section className="section" style={{ paddingTop: 0 }}>
+          <div className="wrap">
+            <div className="sec-head">
+              <div className="eyebrow">In the toolkit</div>
+              <h2>Focused by design. Powerful where it matters.</h2>
+              <p>
+                Every tool is grounded in how packaging is actually designed,
+                manufactured, warehoused, and shipped. Nothing you won&rsquo;t use.
+              </p>
+            </div>
+            <div className="grid">
+              <div className="card"><h4>Deeper customization</h4><p>Build patterns the way your spec demands, not the way a template forces.</p></div>
+              <div className="card"><h4>Standard &amp; custom pallets</h4><p>Full 48×40, half, and quarter pallets, or any custom footprint up to oversized.</p></div>
+              <div className="card"><h4>Real-time 3D</h4><p>Inspect the load and pattern from any angle before production.</p></div>
+              <div className="card"><h4>Overhang &amp; height limits</h4><p>Set a maximum load height and see length and width overhang for every pattern.</p></div>
+              <div className="card"><h4>Case Size Calculator</h4><p>Size a case from its primary package, flute, and count, then compare it on the pallet.</p></div>
+              <div className="card"><h4>Custom reports</h4><p>Branded reports, custom-generated to meet your company&rsquo;s standards.</p></div>
+            </div>
+          </div>
+        </section>
+
         {/* DESKTOP VS MOBILE */}
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="wrap">
@@ -472,7 +385,7 @@ export default function SoftwarePage() {
           </div>
         </section>
 
-        {/* TRIAL CTA (your existing content) */}
+        {/* TRIAL CTA */}
         <section className="section" style={{ padding: 0 }}>
           <div className="wrap">
             <div className="trial">

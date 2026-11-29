@@ -196,21 +196,20 @@ export default function HomePage() {
         <div className="container hm-split hm-split--show">
           <div>
             <h1 className="hm-display rv">
-              Powerful packaging engineering.{" "}
-              <span className="hm-dim">Made practical.</span>
+              Pallet Pattern Software{" "}
+              <span className="hm-dim">for Packaging Engineers.</span>
             </h1>
             <p className="hm-sub rv">
-              Betsel Stack makes pallet pattern creation simple for packaging
-              engineers. Enter your case and pallet dimensions to generate
-              ranked patterns in seconds. View your load in 3D and create a
-              professional, branded report.
+              Create optimized pallet patterns, build mixed-case loads, inspect
+              them in 3D, and generate professional engineering reports &mdash;
+              all in your browser.
             </p>
             <div className="hm-actions rv">
               <Link href="/signup" className="btn btn--primary hm-btn-lg">
                 Start free trial
               </Link>
-              <Link href="/software#watch" className="hm-textlink">
-                Watch the tour <span aria-hidden="true">&rarr;</span>
+              <Link href="/software" className="hm-textlink">
+                See the software <span aria-hidden="true">&rarr;</span>
               </Link>
             </div>
             <p className="hm-fine rv">7 days free &middot; no credit card &middot; then $29/month</p>

@@ -5,10 +5,13 @@
 // "12pk Eggs Optimization" sample (A4 page, 595 x 842 pt).
 // The page builds itself section by section, then a camera tours it up close
 // while a checklist on the left calls out what each report includes.
+// Figures match the sample job in ./sample.js (9.5 x 7 x 5 in case, 28 x 9).
+// Timing: t (ms) comes from the showcase clock in HomeShowcase.js; the CSS
+// animations are scrubbed with it through the --t custom property.
 
 import { useEffect, useRef } from "react";
-import { useClock } from "./useClock";
 import { drawScene3D, drawLayer2D } from "./render3d";
+import { SAMPLE, BEST, TI, HI, TOTAL } from "./sample";
 
 export const REPORT_MS = 12500;
 
@@ -55,16 +58,16 @@ const KEYFRAMES =
   "}";
 
 const PALLET_ROWS = [
-  ["Pattern", "100% Column Stack (90°)"],
+  ["Pattern", BEST.name],
   ["Unit Load Dims", "48 × 40 × 45 in (L×W×H)"],
   ["Unit Load+Pallet", "48 × 40 × 50.5 in (L×W×H)"],
   ["OH Length", "0 — flush"],
   ["OH Width", "0 — flush"],
-  ["TI", "25"],
-  ["HI", "9"],
-  ["Total Cases", "225"],
+  ["TI", String(TI)],
+  ["HI", String(HI)],
+  ["Total Cases", String(TOTAL)],
   ["Pallet Weight", "—"],
-  ["Cubic Eff%", "98.96%"],
+  ["Cubic Eff%", `${BEST.eff}%`],
   ["UL+Pallet Cube (ft³)", "56.11"],
   ["Slip Sheets", "NO"],
 ];
@@ -101,12 +104,9 @@ function Paint({ kind, className, style }) {
   return <canvas ref={ref} className={className} style={style} />;
 }
 
-export default function ReportSlide({ active, still }) {
-  const t = useClock(active, REPORT_MS, still);
-  const run = active && !still;
-
+export default function ReportSlide({ t = 0, still }) {
   return (
-    <div className={`br${run ? " is-run" : ""}${still ? " is-still" : ""}`} aria-hidden="true">
+    <div className={`br${still ? " is-still" : ""}`} style={{ "--t": Math.round(t) }} aria-hidden="true">
       <style>{KEYFRAMES}</style>
       <div className="br-side">
         <p className="br-kick">Stack Report&trade; PDF</p>
@@ -160,10 +160,10 @@ export default function ReportSlide({ active, still }) {
             {/* KPI row */}
             <div className="br-kpis br-in" style={{ "--d": "0.75s" }}>
               {[
-                ["Cases/Layer (TI)", "25"],
-                ["Layers High (HI)", "9"],
-                ["Total Cases", "225"],
-                ["Cubic Eff", "98.96%"],
+                ["Cases/Layer (TI)", String(TI)],
+                ["Layers High (HI)", String(HI)],
+                ["Total Cases", String(TOTAL)],
+                ["Cubic Eff", `${BEST.eff}%`],
               ].map(([k, v]) => (
                 <div key={k}>
                   <p>{k}</p>
@@ -176,7 +176,7 @@ export default function ReportSlide({ active, still }) {
             <Table
               title="Case level"
               rows={[
-                ["Case Dimensions", "9.5×8×5 in (L×W×H)"],
+                ["Case Dimensions", `${SAMPLE.caseL}×${SAMPLE.caseW}×${SAMPLE.caseH} in (L×W×H)`],
                 ["Case Weight", "—"],
               ]}
               style={{ "--d": "0.95s", top: 400 }}

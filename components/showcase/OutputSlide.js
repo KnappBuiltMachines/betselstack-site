@@ -2,38 +2,25 @@
 
 // components/showcase/OutputSlide.js
 // Slide 2 of the home showcase: ranked pattern output for the sample case
-// (9.5 x 8 x 5 in on a 48 x 40 pallet, 52 in max stack height).
+// (9.5 x 7 x 5 in on a 48 x 40 pallet, 52 in max stack height -> 9 high).
 // Headline numbers count up, ranked rows slide in, the top pattern is picked.
-// Every row is a real, buildable layer for this case (checked by hand):
-//   25: 5 x 5 at 90 deg (47.5 x 40)
-//   24: 6 x 4 at 0 deg (48 x 38)
-//   24: 4 x 5 + 1 x 4 rotated block (38 + 8 = 46 x 40)
-//   23: 3 x 5 + 2 x 4 rotated block (28.5 + 16 = 44.5 x 40)
-// Cubic efficiency = cases x 380 in3 / (48 x 40 x 45 in).
+// The rows are the real top four from the Betsel Stack engine, see ./sample.js:
+//   28: Split 16/12 (0°/90°) · 90° both sides  (interlocking blocks)
+//   27: Split 12/15, Split 10/17, Split 11/16
+// Cubic Eff% = case footprint / pallet area, as in the app's pattern table.
+// t (ms) comes from the showcase clock in HomeShowcase.js.
 
-import { useClock } from "./useClock";
+import { SAMPLE, PATTERNS, BEST, TI, HI, TOTAL } from "./sample";
 
 export const OUTPUT_MS = 9000;
 
-// mini layer: list of [x, y, w, h] in inches on a 48 x 40 pallet
-const grid = (x0, cols, rows, cw, ch) => {
-  const out = [];
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) out.push([x0 + i * cw, j * ch, cw, ch]);
-  return out;
-};
-
-const ROWS = [
-  { name: "100% Column Stack (90°)", ti: 25, eff: "98.96", cells: grid(0.25, 5, 5, 9.5, 8) },
-  { name: "100% Column Stack (0°)", ti: 24, eff: "95.00", cells: grid(0, 6, 4, 8, 9.5) },
-  { name: "Interlock 2-Block", ti: 24, eff: "95.00", cells: [...grid(1, 4, 5, 9.5, 8), ...grid(39, 1, 4, 8, 9.5)] },
-  { name: "Interlock 2-Block (Alt)", ti: 23, eff: "91.04", cells: [...grid(1.75, 3, 5, 9.5, 8), ...grid(30.25, 2, 4, 8, 9.5)] },
-];
+const ROWS = PATTERNS;
 
 const KPIS = [
-  { label: "Cases/Layer (TI)", value: 25, dec: 0 },
-  { label: "Layers High (HI)", value: 9, dec: 0 },
-  { label: "Total Cases", value: 225, dec: 0 },
-  { label: "Cubic Eff", value: 98.96, dec: 2, suffix: "%" },
+  { label: "Cases/Layer (TI)", value: TI, dec: 0 },
+  { label: "Layers High (HI)", value: HI, dec: 0 },
+  { label: "Total Cases", value: TOTAL, dec: 0 },
+  { label: "Cubic Eff", value: Number(BEST.eff), dec: 2, suffix: "%" },
 ];
 
 function Mini({ cells }) {
@@ -49,8 +36,7 @@ function Mini({ cells }) {
 
 const ease = (p) => 1 - Math.pow(1 - Math.min(1, Math.max(0, p)), 3);
 
-export default function OutputSlide({ active, still }) {
-  const t = useClock(active, OUTPUT_MS, still);
+export default function OutputSlide({ t = 0, still }) {
   const pick = still || t > 4300;
 
   return (
@@ -61,7 +47,7 @@ export default function OutputSlide({ active, still }) {
           <p className="bo-title">12pk Eggs Optimization</p>
         </div>
         <div className="bo-tags">
-          <span>Case 9.5&times;8&times;5 in</span>
+          <span>Case {SAMPLE.caseL}&times;{SAMPLE.caseW}&times;{SAMPLE.caseH} in</span>
           <span>Pallet 48&times;40</span>
           <span>Max 52 in</span>
         </div>
@@ -109,8 +95,8 @@ export default function OutputSlide({ active, still }) {
                 {i === 0 && <em className="bo-best">Best fit</em>}
               </span>
               <span>{r.ti}</span>
-              <span>9</span>
-              <span>{r.ti * 9}</span>
+              <span>{HI}</span>
+              <span>{r.ti * HI}</span>
               <span className="bo-eff">
                 <i style={{ "--p": Number(r.eff) / 100 }} />
                 {r.eff}%

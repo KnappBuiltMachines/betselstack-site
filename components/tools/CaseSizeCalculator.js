@@ -296,7 +296,7 @@ export default function CaseSizeCalculator() {
           </p>
           <div className="csc-next__actions">
             <Link href="/signup" className="btn btn--primary">Try it free for 7 days</Link>
-            <Link href="/software#watch" className="csc-textlink">Watch the tour &rarr;</Link>
+            <Link href="/software" className="csc-textlink">See the software &rarr;</Link>
           </div>
           <p className="csc-fine">No credit card &middot; then $29/month</p>
         </div>
