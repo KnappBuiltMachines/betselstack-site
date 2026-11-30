@@ -22,7 +22,7 @@ import TrustBar from "@/components/TrustBar";
 import TeamPricing from "@/components/TeamPricing";
 
 export const metadata = {
-  title: { absolute: "Betsel Stack™ — Powerful Packaging Engineering, Made Practical" },
+  title: { absolute: "Pallet Pattern Software for Packaging Engineers | Betsel Stack™" },
   description:
     "Pallet pattern software for packaging engineers. Generate ranked patterns in seconds, view loads in 3D, export PDF reports. 7-day free trial, $29/mo.",
   alternates: { canonical: "/" },

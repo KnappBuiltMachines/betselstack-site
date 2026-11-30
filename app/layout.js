@@ -12,7 +12,7 @@ export const metadata = {
   description:
     "Betsel Stack is browser-based pallet pattern software for packaging engineers. Create pallet patterns fast, check them in 3D, and export branded PDF reports.",
   openGraph: {
-    title: "Betsel Stack\u2122 \u2014 Powerful packaging engineering, made practical",
+    title: "Pallet Pattern Software for Packaging Engineers | Betsel Stack\u2122",
     description:
       "Pallet pattern software that helps packaging engineers create pallet patterns quickly. Runs in your browser. 7-day free trial.",
     url: "https://www.betselstack.com",

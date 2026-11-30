@@ -3,7 +3,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pallet Pattern Creator \u2014 Mobile" };
+export const metadata = {
+  title: "Pallet Pattern Creator \u2014 Mobile",
+  description: "The Betsel Stack mobile companion for viewing saved pallet patterns.",
+  robots: { index: false, follow: false },
+};
 
 export default async function MobileBuilderPage() {
   const supabase = await createClient();

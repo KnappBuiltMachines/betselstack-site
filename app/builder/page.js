@@ -5,7 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/subscription";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Pallet Pattern Creator" };
+export const metadata = {
+  title: "Pallet Pattern Creator",
+  description: "The Betsel Stack pallet pattern creator for subscribers.",
+  robots: { index: false, follow: false },
+};
 
 export default async function BuilderPage() {
   const supabase = await createClient();

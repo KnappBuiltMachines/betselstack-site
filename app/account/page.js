@@ -8,7 +8,11 @@ import StudentVerifyButton from "@/components/StudentVerifyButton";
 import { isAcademicEmail, getStudentRecord, STUDENT_RENEW_DAYS_BEFORE } from "@/lib/student";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "My Account" };
+export const metadata = {
+  title: "My Account",
+  description: "Manage your Betsel Stack subscription, team members and account settings.",
+  robots: { index: false, follow: false },
+};
 
 const amber = { color: "var(--amber)" };
 

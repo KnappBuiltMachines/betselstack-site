@@ -6,7 +6,11 @@ import BillingButtons from "@/components/BillingButtons";
 import { StripeBadge } from "@/components/TrustBadges";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Subscribe" };
+export const metadata = {
+  title: "Subscribe",
+  description: "Choose a monthly or annual Betsel Stack plan and complete checkout.",
+  robots: { index: false, follow: false },
+};
 
 export default async function SubscribePage() {
   const supabase = await createClient();
