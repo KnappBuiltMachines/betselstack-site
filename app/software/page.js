@@ -10,7 +10,7 @@
 // Nav and footer come from app/layout.js.
 
 export const metadata = {
-  title: 'Stack Software',
+  title: { absolute: 'Stack Software: Pallet Stacking & Pattern Software | Betsel Stack™' },
   description:
     'Pallet pattern software for packaging engineers: enter a case and pallet, get ranked patterns, check the load in 3D, plan the trailer, and export a branded report. Try it free for 7 days.',
   alternates: { canonical: '/software' },
@@ -152,8 +152,8 @@ export default function SoftwarePage() {
             <div className="eyebrow">Betsel Stack™</div>
             <h1>The Pallet Pattern Creator</h1>
             <p className="lede">
-              Powerful packaging engineering, made practical. Betsel Stack helps
-              packaging engineers create pallet patterns quickly, with layer planning,
+              Powerful packaging engineering, made practical. Betsel Stack is pallet stacking
+              software that helps packaging engineers create pallet patterns quickly, with layer planning,
               3D load checks, trailer loading, and engineering reports in one focused
               tool.
             </p>

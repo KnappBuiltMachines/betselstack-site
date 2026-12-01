@@ -24,7 +24,7 @@ import TeamPricing from "@/components/TeamPricing";
 export const metadata = {
   title: { absolute: "Pallet Pattern Software for Packaging Engineers | Betsel Stack™" },
   description:
-    "Pallet pattern software for packaging engineers. Generate ranked patterns in seconds, view loads in 3D, export PDF reports. 7-day free trial, $29/mo.",
+    "Pallet pattern and pallet stacking software for packaging engineers. Get ranked stacking patterns in seconds, build mixed-case pallets, view loads in 3D, export PDF reports. 7-day free trial.",
   alternates: { canonical: "/" },
 };
 

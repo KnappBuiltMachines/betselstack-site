@@ -7,6 +7,8 @@ const COLUMNS = [
     title: "Product",
     links: [
       ["/software", "Stack Software"],
+      ["/pallet-stacking-software", "Pallet stacking software"],
+      ["/mixed-pallet-building-software", "Mixed pallet software"],
       ["/#pricing", "Pricing"],
       ["/signup", "Start free trial"],
       ["/login", "Member login"],
