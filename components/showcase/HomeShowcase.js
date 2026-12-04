@@ -1,12 +1,16 @@
 "use client";
 
 // components/showcase/HomeShowcase.js
-// Home page hero showcase (Nov 2026): four animated pieces in a sideways
-// scrolling frame, each tied to one brand pillar.
-//   1 Input       - the builder's input panels fill themselves in
-//   2 Output      - ranked patterns + headline numbers
-//   3 2D / 3D     - single-layer top view <-> orbiting 3D load (drag to rotate)
+// Home page hero showcase: four animated pieces in a sideways scrolling
+// frame, each tied to one brand pillar.
+//   1 Case Size   - the Case Size Calculator sizes a case from 12 jars and
+//                   compares the options on the pallet (Dec 4 2026)
+//   2 Input       - the builder's input panels fill themselves in
+//   3 2D / 3D     - the ranked pattern options in 2D, then the picked one
+//                   as an orbiting 3D load (drag to rotate)
 //   4 PDF Reports - the branded report builds and is toured up close
+// Dec 4 2026: the Output slide (ranked pattern table) left the rotation; its
+// pattern options now show in the 2D / 3D slide. OutputSlide.js is unused.
 //
 // Behavior
 //   - Swipe / trackpad-scroll sideways, use the arrows, or pick a tab.
@@ -35,27 +39,27 @@
 // Styled by app/showcase.css (sc- / bi- / bo- / bv- / br- classes).
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import CaseSizeSlide, { CASE_MS } from "./CaseSizeSlide";
 import InputSlide, { INPUT_MS } from "./InputSlide";
-import OutputSlide, { OUTPUT_MS } from "./OutputSlide";
 import ViewSlide, { VIEW_MS } from "./ViewSlide";
 import ReportSlide, { REPORT_MS } from "./ReportSlide";
 
 const SLIDES = [
   {
+    tab: "Case Size",
+    ms: CASE_MS,
+    Comp: CaseSizeSlide,
+    n: "01",
+    pillar: "Simplify complexity",
+    text: "No case yet? Start from your jars, cans, or cartons. The Case Size Calculator sizes the case and shows which one fits the most on a pallet.",
+  },
+  {
     tab: "Input",
     ms: INPUT_MS,
     Comp: InputSlide,
-    n: "01",
-    pillar: "Simplify complexity",
-    text: "Enter a case and a pallet. That’s the whole setup.",
-  },
-  {
-    tab: "Output",
-    ms: OUTPUT_MS,
-    Comp: OutputSlide,
     n: "02",
     pillar: "Give engineers their time back",
-    text: "Ranked patterns in seconds. No repetitive math or spreadsheet rework.",
+    text: "Enter a case and a pallet. Ranked patterns in seconds, with no repetitive math or spreadsheet rework.",
   },
   {
     tab: "2D / 3D",
@@ -64,7 +68,7 @@ const SLIDES = [
     canvas: true,
     n: "03",
     pillar: "Built for real-world packaging",
-    text: "Check each layer in 2D, then turn the full load in 3D. Drag to see it from any angle.",
+    text: "Compare the pattern options in 2D, then turn the chosen load in 3D. Drag to see it from any angle.",
   },
   {
     tab: "PDF Reports",
@@ -238,7 +242,7 @@ export default function HomeShowcase() {
       className={`sc${paused ? " is-paused" : ""}`}
       ref={root}
       aria-roledescription="carousel"
-      aria-label="Betsel Stack in four steps"
+      aria-label="Betsel Stack in four steps: case size, input, 2D and 3D, PDF reports"
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
     >

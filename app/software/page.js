@@ -1,12 +1,23 @@
 // app/software/page.js — Stack Software page
 // Nov 29 2026: both videos removed (the looping product clip and the
-// "See it run" demo tour). The page now reads top to bottom as:
+// "See it run" demo tour).
+// Dec 4 2026: added three tool sections with real screenshots: Case Size
+// Calculator (with a link to the free version), Retailer Compliance Check,
+// and Qualification Plans. The page now reads top to bottom as:
 //   1. Hero            what it is, who it is for
 //   2. How it works    the four steps (#how)
 //   3. Inside the software  screenshots + the benefit of each tool
-//   4. In the toolkit  everything else, at a glance
-//   5. Desktop & mobile
-//   6. Trial CTA
+//        Case Size Calculator (#case-size), Pattern Engine, Layer Planning,
+//        Uniform & Mixed Loads, Trailer Loading, Retailer Compliance (#retailers),
+//        Professional Output
+//   4. Qualification Plans (#qualification-plans), included, in Beta
+//   5. In the toolkit  everything else, at a glance
+//   6. Desktop & mobile
+//   7. Trial CTA
+// Screenshots: public/screenshots/case-size-calculator.jpg and
+// retailer-compliance.jpg are captures of the real pallet builder
+// (12 jars, 3 x 4.5 in; and a 9.5 x 7 x 5 in case, 9 high on a 48 x 40);
+// public/new-features/qp-document.jpg is a real Qualification Plan.
 // Nav and footer come from app/layout.js.
 
 export const metadata = {
@@ -36,7 +47,7 @@ export default function SoftwarePage() {
 }
 .bs-sw *{box-sizing:border-box}
 .bs-sw a{color:inherit;text-decoration:none}
-.bs-sw img,.bs-sw video{display:block;max-width:100%}
+.bs-sw img,.bs-sw video{display:block;max-width:100%;height:auto}
 .bs-sw .wrap{max-width:1120px;margin:0 auto;padding:0 24px}
 .bs-sw .eyebrow{font-family:var(--mono);font-size:12px;font-weight:500;
   letter-spacing:.3em;text-transform:uppercase;color:var(--amber)}
@@ -110,6 +121,31 @@ export default function SoftwarePage() {
 .bs-sw .dive-media img{width:100%;display:block}
 .bs-sw .dive.full{grid-template-columns:1fr;text-align:center}
 .bs-sw .dive.full .why{display:inline-block;text-align:left}
+.bs-sw .dive .points{list-style:none;margin:14px 0 0;padding:0}
+.bs-sw .dive .points li{position:relative;padding-left:20px;font-size:14.5px;color:var(--text);margin-top:7px}
+.bs-sw .dive .points li::before{content:"";position:absolute;left:2px;top:.6em;width:7px;height:7px;border-radius:2px;background:var(--amber)}
+.bs-sw .dive .links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.bs-sw .btn-sm{padding:10px 15px;font-size:13px}
+.bs-sw .free{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+  padding:3px 8px;border-radius:999px;background:rgba(81,193,109,.14);color:var(--green);border:1px solid rgba(81,193,109,.35);vertical-align:2px}
+.bs-sw .beta{display:inline-block;margin-left:8px;font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+  padding:3px 8px;border-radius:999px;background:rgba(251,169,15,.12);color:var(--amber);border:1px solid var(--line-amber);vertical-align:2px}
+.bs-sw .dive figcaption{font-size:12.5px;color:var(--muted-2);padding:10px 14px;border-top:1px solid var(--line);background:#111215}
+.bs-sw figure{margin:0}
+/* qualification plans */
+.bs-sw .qp{display:grid;grid-template-columns:1fr 1.25fr;gap:40px;align-items:center;margin-top:44px;
+  border:1px solid var(--line-amber);border-radius:18px;padding:34px;
+  background:radial-gradient(520px 260px at 0% 0%, rgba(251,169,15,.08), transparent 70%),var(--panel)}
+.bs-sw .qp h3{font-family:var(--disp);font-weight:600;font-size:24px;margin:12px 0 0;letter-spacing:-.01em}
+.bs-sw .qp .body{color:var(--muted);margin:12px 0 0;font-size:15.5px}
+.bs-sw .qp .tag{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+.bs-sw .qp ul{list-style:none;margin:16px 0 0;padding:0}
+.bs-sw .qp li{position:relative;padding-left:22px;font-size:14.5px;margin-top:9px}
+.bs-sw .qp li::before{content:"";position:absolute;left:2px;top:.62em;width:8px;height:8px;border-radius:2px;background:var(--amber)}
+.bs-sw .qp .media{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:#0e0f11;
+  box-shadow:0 24px 60px -32px rgba(0,0,0,.8)}
+.bs-sw .qp .media img{width:100%;display:block}
+@media(max-width:820px){.bs-sw .qp{grid-template-columns:1fr;gap:22px;padding:24px}}
 @media(max-width:820px){
   .bs-sw .dive{grid-template-columns:1fr;gap:22px;padding:24px}
   .bs-sw .dive:nth-child(even) .dive-copy,.bs-sw .dive:nth-child(even) .dive-media{order:0}
@@ -158,10 +194,10 @@ export default function SoftwarePage() {
               tool.
             </p>
             <p className="lede">
-              Go beyond a basic Ti-Hi calculation: uniform or mixed-case patterns on
-              full, half, quarter, or custom pallets, and trailer loads for 53′ reefers,
-              53′ dry vans, 48′ trailers, or custom sizes, with no install and no
-              lengthy onboarding.
+              Go beyond a basic Ti-Hi calculation: size the case from your product,
+              build uniform or mixed-case patterns on full, half, quarter, or custom
+              pallets, check the pallet against retailer requirements, and plan
+              trailer loads, with no install and no lengthy onboarding.
             </p>
             <div className="cta-row">
               <a className="btn btn-primary" href="/signup">Start 7-day free trial →</a>
@@ -181,7 +217,7 @@ export default function SoftwarePage() {
               <li>
                 <div className="n">01</div>
                 <h3>Enter your sizes</h3>
-                <p>Type in your case and pallet dimensions. Imperial or metric.</p>
+                <p>Type in your case and pallet dimensions. No case yet? Size one from your product first.</p>
                 <span className="arrow">→</span>
               </li>
               <li>
@@ -218,6 +254,47 @@ export default function SoftwarePage() {
             </div>
 
             <div className="deep">
+              <article className="dive" id="case-size">
+                <div className="dive-copy">
+                  <span className="tag">Case Size Calculator</span>
+                  <h3>No case yet? Start from the product</h3>
+                  <p className="body">
+                    Enter one unit, such as a jar, can, carton, or tray, and how many go in
+                    the case. Betsel Stack lists every way to arrange them, with the
+                    outside case size, case weight, and cube for each. Then compare them
+                    on your pallet to see which case ships the most units.
+                  </p>
+                  <ul className="points">
+                    <li>Box-shaped or round units (cartons, trays, jars, cans)</li>
+                    <li>Carton style, flute, and clearance you can change</li>
+                    <li>Pallet comparison picks the best case for you</li>
+                    <li>One click sends the case to the pattern builder</li>
+                  </ul>
+                  <div className="why">
+                    <b>Simplifies complexity —</b> Pick the case that fits the pallet
+                    best before you order a single box sample.
+                  </div>
+                  <div className="links">
+                    <a className="btn btn-ghost btn-sm" href="/tools/case-size-calculator">
+                      Try the free version →
+                    </a>
+                  </div>
+                </div>
+                <figure className="dive-media">
+                  <img
+                    src="/screenshots/case-size-calculator.jpg"
+                    alt="Case Size Calculator in Betsel Stack: 12 jars, 3 inches across and 4.5 inches tall, give five case options; the pallet comparison marks 2 by 3 by 2 as best with 1,440 units per pallet"
+                    width="1600"
+                    height="1321"
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    12 jars per case: five case options, ranked on a 48×40 pallet. The free
+                    version sizes the case; the full version adds the pallet comparison.
+                  </figcaption>
+                </figure>
+              </article>
+
               <article className="dive">
                 <div className="dive-copy">
                   <span className="tag">Pattern Engine</span>
@@ -297,6 +374,45 @@ export default function SoftwarePage() {
                 </div>
               </article>
 
+              <article className="dive" id="retailers">
+                <div className="dive-copy">
+                  <span className="tag">Retailer Compliance Check</span>
+                  <h3>Know which retailers will accept your pallet</h3>
+                  <p className="body">
+                    One click checks your pallet against published retailer requirements
+                    for Walmart, Target, Costco, Sam&rsquo;s Club, BJ&rsquo;s, Kroger,
+                    Meijer, Amazon, and Publix: height, weight, overhang, pallet type, and
+                    case size. Each retailer shows Compliant, Not compliant, or Verify,
+                    and what to fix.
+                  </p>
+                  <ul className="points">
+                    <li>Pack requirements too: labels, tray walls, tier sheets, stretch wrap</li>
+                    <li>Every limit shows its source and the retailer&rsquo;s supplier site</li>
+                    <li>Add the summary to your report notes in one click</li>
+                  </ul>
+                  <div className="why">
+                    <b>Built for real-world packaging —</b> Catch a pallet that is too
+                    tall or too heavy before it is rejected at the dock.
+                  </div>
+                  <p className="body" style={{ fontSize: 13.5, color: "var(--muted-2)" }}>
+                    Guidance only, based on publicly available retailer guidelines.
+                    Requirements change, so always confirm with the retailer and your buyer.
+                  </p>
+                </div>
+                <figure className="dive-media">
+                  <img
+                    src="/screenshots/retailer-compliance.jpg"
+                    alt="Retailer Compliance Check in Betsel Stack: a 48 by 40 pallet, 50.5 inches tall and 1,436 pounds, checked against nine retailers, most marked Compliant"
+                    width="1600"
+                    height="1342"
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    A 50.5 in, 1,436 lb pallet checked against nine retailers.
+                  </figcaption>
+                </figure>
+              </article>
+
               <article className="dive full">
                 <div className="dive-copy">
                   <span className="tag">Professional Output</span>
@@ -319,6 +435,52 @@ export default function SoftwarePage() {
           </div>
         </section>
 
+        {/* QUALIFICATION PLANS: included with the subscription, in Beta */}
+        <section className="section" id="qualification-plans" style={{ paddingTop: 0 }}>
+          <div className="wrap">
+            <div className="sec-head">
+              <div className="eyebrow">Also included</div>
+              <h2>Packaging Qualification Plans</h2>
+              <p>
+                Plan, approve, and record packaging tests in the same account you use
+                for pallet patterns. No extra charge.
+              </p>
+            </div>
+            <div className="qp">
+              <div>
+                <span className="tag">Qualification Plans</span>
+                <span className="beta">BETA</span>
+                <h3>A complete test plan from a few answers</h3>
+                <p className="body">
+                  Tell Betsel Stack what is changing, the packaging materials, and how
+                  the product ships. It writes the plan for you: purpose, scope,
+                  background, risk level, and the lab, distribution, and line tests to
+                  run.
+                </p>
+                <ul>
+                  <li>Each plan gets its own searchable plan number</li>
+                  <li>Line trials alongside lab and distribution testing</li>
+                  <li>Electronic sign-off with name, date, and time</li>
+                  <li>Record results once the plan is approved</li>
+                  <li>Export to PDF; plans are saved to your account</li>
+                </ul>
+                <div className="links" style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
+                  <a className="btn btn-ghost btn-sm" href="/new-features">See how it works →</a>
+                </div>
+              </div>
+              <div className="media">
+                <img
+                  src="/new-features/qp-document.jpg"
+                  alt="A Betsel Stack packaging qualification plan, QP-2026-0014, for a lightweight 12 oz can body, showing plan number, status Approved, risk level, purpose, scope, and background"
+                  width="1662"
+                  height="1390"
+                  loading="lazy"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* IN THE TOOLKIT: everything else at a glance */}
         <section className="section" style={{ paddingTop: 0 }}>
           <div className="wrap">
@@ -335,7 +497,7 @@ export default function SoftwarePage() {
               <div className="card"><h4>Standard &amp; custom pallets</h4><p>Full 48×40, half, and quarter pallets, or any custom footprint up to oversized.</p></div>
               <div className="card"><h4>Real-time 3D</h4><p>Inspect the load and pattern from any angle before production.</p></div>
               <div className="card"><h4>Overhang &amp; height limits</h4><p>Set a maximum load height and see length and width overhang for every pattern.</p></div>
-              <div className="card"><h4>Case Size Calculator</h4><p>Size a case from its primary package, flute, and count, then compare it on the pallet.</p></div>
+              <div className="card"><h4>Cloud save</h4><p>Save patterns and reports to your account and open them on any computer, or on your phone.</p></div>
               <div className="card"><h4>Custom reports</h4><p>Branded reports, custom-generated to meet your company&rsquo;s standards.</p></div>
             </div>
           </div>
@@ -363,6 +525,7 @@ export default function SoftwarePage() {
                   <li>Layer editor, 3D load view, and interlock control</li>
                   <li>Case Size Calculator and pallet comparison</li>
                   <li>Trailer loading with a center-of-mass check</li>
+                  <li>Retailer compliance check</li>
                   <li>Branded report builder and PDF export</li>
                 </ul>
               </article>

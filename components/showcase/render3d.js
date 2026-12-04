@@ -8,8 +8,12 @@
 //   apart. No libraries. Units are inches.
 //
 //   drawScene3D(ctx, w, h, { yaw, pitch, alpha })   - 3D view, like the app viewport
-//   drawLayer2D(ctx, w, h, { alpha, layer })        - single-layer top view
-//                                                     (layer 0 = A, 1 = B)
+//   drawLayer2D(ctx, w, h, { alpha, layer, cells })  - single-layer top view
+//                                                     (layer 0 = A, 1 = B; pass
+//                                                     cells to draw another
+//                                                     pattern option instead;
+//                                                     reserve keeps px free
+//                                                     at the bottom)
 //
 // Hidden surfaces (Nov 29 2026 rewrite). The interlocking layer has notches
 // and slots, so the load is no longer one solid block and simple face
@@ -287,7 +291,7 @@ function line(ctx, cam, a, b) {
 /* ------------------------------------------------------------------
    2D layer view (matches the report's layer diagram)
 ------------------------------------------------------------------- */
-export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact = false, layer = 0 } = {}) {
+export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact = false, layer = 0, cells = null, reserve = 0 } = {}) {
   if (alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = alpha;
@@ -300,11 +304,13 @@ export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact =
     for (let x = (w / 2) % g; x < w; x += g) seg(ctx, x, 0, x, h);
     for (let y = (h / 2) % g; y < h; y += g) seg(ctx, 0, y, w, y);
   }
+  // reserve: px kept free at the bottom (for the pattern option strip)
+  const ha = h - reserve;
   const pad = compact ? 0.16 : 0.2;
-  const sc = Math.min((w * (1 - pad * 2)) / S.palL, (h * (1 - pad * 2)) / S.palW);
+  const sc = Math.min((w * (1 - pad * 2)) / S.palL, (ha * (1 - pad * 2)) / S.palW);
   const PW = S.palL * sc, PH = S.palW * sc;
   const x0 = (w - PW) / 2 + (compact ? sc * 2 : sc * 2.5);
-  const y0 = (h - PH) / 2 + (compact ? sc * 2 : sc * 2.5);
+  const y0 = (ha - PH) / 2 + (compact ? sc * 2 : sc * 2.5);
 
   // pallet outline
   ctx.fillStyle = "rgba(196,140,62,.22)";
@@ -321,7 +327,7 @@ export function drawLayer2D(ctx, w, h, { alpha = 1, background = true, compact =
   ctx.textBaseline = "middle";
   const top = layer % 2 ? "#78acee" : "#3a6fc4";
   const bot = layer % 2 ? "#5a92dc" : "#26519a";
-  for (const [cx, cy, cw0, cl0] of CELLS[layer % 2]) {
+  for (const [cx, cy, cw0, cl0] of cells || CELLS[layer % 2]) {
     const x = x0 + cx * sc;
     const y = y0 + cy * sc;
     const cw = cw0 * sc, ch = cl0 * sc;
