@@ -63,6 +63,8 @@ const nextConfig = {
     "/stack-report": ["./content/stack-report/**"],
     "/stack-report/**": ["./content/stack-report/**"],
     "/sitemap.xml": ["./content/stack-report/**"],
+    "/api/cron/weekly-article-email": ["./content/stack-report/**"],
+    "/api/cron/indexnow": ["./content/stack-report/**"],
   },
 };
 

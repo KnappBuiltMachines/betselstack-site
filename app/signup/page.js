@@ -87,6 +87,9 @@ export default function SignupPage() {
             <button className="btn btn--primary btn--block" type="submit" disabled={loading}>
               {loading ? "Creating..." : "Create account"}
             </button>
+            <p style={{ fontSize: 12, color: "var(--muted)", margin: "10px 0 0", lineHeight: 1.5 }}>
+              You&rsquo;ll also get our weekly Stack Report article by email. Unsubscribe anytime.
+            </p>
           </form>
         )}
 

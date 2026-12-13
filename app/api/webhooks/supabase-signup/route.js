@@ -15,6 +15,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { TRIAL_DAYS } from "@/lib/subscription";
 import { sendWelcomeEmail, sendStudentVerifyEmail, sendInternalAlert, firstNameOf } from "@/lib/email";
 import { isAcademicEmail, createStudentLink, STUDENT_LINK_HOURS } from "@/lib/student";
+import { addNewsletterContact } from "@/lib/newsletter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,6 +72,15 @@ export async function POST(req) {
   if (!(await claimOnce(`welcome:${id}`, "profile_welcome"))) {
     console.log("[supabase-signup] welcome already sent for", id);
     return NextResponse.json({ received: true, duplicate: true });
+  }
+
+  // Every new account joins the Stack Report email list (the signup page says
+  // so, and every email has an unsubscribe link). Resend is the source of truth
+  // for unsubscribes: an existing contact is never re-subscribed.
+  try {
+    await addNewsletterContact({ email, fullName, optIn: true });
+  } catch (err) {
+    console.error("[supabase-signup] newsletter add failed", err);
   }
 
   // Added users (on someone else's subscription) already got an invite email
