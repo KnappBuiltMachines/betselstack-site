@@ -18,6 +18,7 @@ export default function SeoLanding({
   faq,
   related,
   finalHeading,
+  guide = [],
 }) {
   const faqSchema = {
     "@context": "https://schema.org",
@@ -85,6 +86,23 @@ export default function SeoLanding({
           </div>
         </div>
       </section>
+
+      {guide.map((g) => (
+        <section className="bsl-sec" key={g.h} id={g.id}>
+          <div className="bsl-wrap bsl-prose">
+            <h2>{g.h}</h2>
+            {g.paras?.map((p, i) => <p key={i}>{p}</p>)}
+            {g.list?.length ? (
+              <ul className="bsl-list">
+                {g.list.map(([k, v]) => (
+                  <li key={k}><strong>{k}</strong> {v}</li>
+                ))}
+              </ul>
+            ) : null}
+            {g.after?.map((p, i) => <p key={`a${i}`}>{p}</p>)}
+          </div>
+        </section>
+      ))}
 
       {shots?.length ? (
         <section className="bsl-sec">
@@ -179,6 +197,10 @@ const CSS = `
 .bsl-sec{padding:40px 0}
 .bsl h2{font-size:clamp(24px,3vw,34px);letter-spacing:-.01em;font-weight:700;margin:0 0 24px}
 .bsl-prose p{color:var(--muted);font-size:17px;max-width:72ch;margin:0 0 16px}
+.bsl-list{margin:0 0 16px;padding-left:22px;max-width:72ch}
+.bsl-list li{color:var(--muted);font-size:17px;margin:0 0 10px}
+.bsl-list strong,.bsl-prose strong{color:var(--text)}
+.bsl-prose h2{margin-top:8px}
 .bsl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
 .bsl-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
 .bsl-card h3{font-size:18px;margin:0 0 8px}

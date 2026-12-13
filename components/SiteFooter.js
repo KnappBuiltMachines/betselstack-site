@@ -17,13 +17,16 @@ const COLUMNS = [
   {
     title: "Compare",
     links: [
+      ["/compare/best-pallet-pattern-software", "Best pallet software"],
       ["/compare/tops-pro-alternative", "TOPS Pro alternative"],
+      ["/compare/cape-pack-alternative", "Cape Pack vs TOPS Pro"],
       ["/compare/cube-iq-alternative", "Cube-IQ alternative"],
     ],
   },
   {
     title: "Resources",
     links: [
+      ["/tools/cases-per-pallet-calculator", "Cases per pallet calculator"],
       ["/tools/case-size-calculator", "Case size calculator"],
       ["/stack-report", "The Stack Report"],
       ["/faq", "FAQ"],

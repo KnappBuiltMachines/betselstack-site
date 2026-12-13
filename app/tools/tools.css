@@ -227,3 +227,18 @@ a.tool-card:hover { border-color: var(--amber); transform: translateY(-2px); }
   .sl-regs { grid-template-columns: 1fr; }
   .sl-grid { grid-template-columns: 1fr; }
 }
+
+/* ── Cases per Pallet Calculator (components/tools/CasesPerPalletCalculator.js) ── */
+.cpp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.cpp-stat { background: var(--ink-2); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.cpp-stat span { font-size: 12px; color: var(--muted); }
+.cpp-stat strong { font-size: 22px; font-weight: 600; }
+.cpp-stat--hl { border-color: var(--amber); background: rgba(253, 180, 16, .08); }
+.cpp-stat--hl strong { color: var(--amber); }
+.cpp-fig svg { width: 100%; max-height: 360px; display: block; }
+@media (max-width: 640px) { .cpp-stats { grid-template-columns: 1fr 1fr; } }
+.csc-table th .cpp-th {
+  color: var(--amber); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; font-weight: 600;
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; white-space: nowrap;
+}
+.csc-table th .cpp-th span { color: var(--muted-2); text-transform: none; letter-spacing: 0; font-weight: 400; }

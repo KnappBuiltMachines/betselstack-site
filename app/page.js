@@ -353,8 +353,10 @@ export default function HomePage() {
           </div>
           <p className="hm-compare rv">
             Coming from desktop software? See how it compares with{" "}
-            <Link href="/compare/tops-pro-alternative">TOPS Pro</Link> and{" "}
-            <Link href="/compare/cube-iq-alternative">Cube-IQ</Link>.
+            <Link href="/compare/tops-pro-alternative">TOPS Pro</Link>,{" "}
+            <Link href="/compare/cape-pack-alternative">Cape Pack</Link> and{" "}
+            <Link href="/compare/cube-iq-alternative">Cube-IQ</Link>, or try the free{" "}
+            <Link href="/tools/cases-per-pallet-calculator">cases per pallet calculator</Link>.
           </p>
           <div className="hm-actions hm-why-cta rv">
             <Link href="/signup" className="btn btn--primary hm-btn-lg">

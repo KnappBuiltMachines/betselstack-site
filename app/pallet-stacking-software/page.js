@@ -39,8 +39,62 @@ const faq = [
     a: "No. Betsel Stack runs in a modern web browser on Windows or Mac, with a mobile companion for viewing saved patterns on the line.",
   },
   {
+    q: "Is pallet stacking software the same as pallet building or pallet configuration software?",
+    a: "Yes, mostly. Pallet stacking, pallet building, pallet configuration and pallet pattern software all describe tools that work out how cases are arranged on a pallet. \"Palletizing software\" sometimes means the program that runs a robotic palletizer, which is a different product; many engineers design the pattern first and then load it into the palletizer.",
+  },
+  {
+    q: "Can I try it for free?",
+    a: "Yes. Every account starts with a 7-day free trial with no credit card. For quick checks, the free Cases per Pallet Calculator gives Ti, Hi and total cases with no login.",
+  },
+  {
     q: "How much does it cost?",
     a: "$29 per month, or $279 per year if you pay up front. Every account starts with a 7-day free trial, and no credit card is needed to start.",
+  },
+];
+
+// Long-form, genuinely useful copy for the page (Dec 2026 SEO pass): the page
+// ranked ~59 for "pallet stacking software" with ~900 words. These sections
+// answer what engineers search around the topic.
+const GUIDE = [
+  {
+    id: "patterns",
+    h: "Pallet stacking patterns, explained",
+    paras: [
+      "Every pallet load is built from a layer pattern repeated up the stack. The pattern decides how many cases fit, how strong the load is in compression, and how well it holds together in transit. Pallet stacking software tries the patterns for you, but it helps to know what each one is for:",
+    ],
+    list: [
+      ["Column stack.", "Every layer is identical and every case sits directly on the case below it, corners aligned. This gives the most compression strength, which matters for tall stacks and long warehouse storage, but the columns can separate in transit unless the load is stretch-wrapped well or tied with tier sheets."],
+      ["Interlock (brick).", "Alternate layers are rotated or mirrored so each case bridges the seam between cases below it, like bricks in a wall. The load holds together much better on a truck, at the cost of some compression strength because corners no longer line up."],
+      ["Block.", "The layer is split into blocks of cases in different orientations, often to fit an extra row on the pallet. Most high-count layouts on a 48 × 40 pallet are block patterns."],
+      ["Pinwheel.", "Cases are arranged around the center in a rotating pattern, often with a gap in the middle. Pinwheels suit square-ish cases and square pallets, and interlock well when alternate layers are mirrored."],
+    ],
+  },
+  {
+    id: "choosing",
+    h: "Column stack or interlock: how to choose",
+    paras: [
+      "Start with how the load lives. If pallets will be double-stacked in a warehouse or the cases are weak in compression, column stacking keeps the corners carrying the load. If the load travels a long way, gets handled several times, or the cases are small and light, interlocking keeps the stack together.",
+      "Many engineers use a hybrid: column-stack most layers for strength, then interlock the top two layers or use a tier sheet to tie the load together. Betsel Stack shows column-stack and interlock options side by side with cases per layer, cube efficiency, unit load and pallet cube, so the trade-off is easy to see.",
+    ],
+  },
+  {
+    id: "checklist",
+    h: "What to check before you approve a pattern",
+    list: [
+      ["Overhang.", "Cases hanging past the pallet edge lose much of their compression strength and get damaged by forklifts. Most retailers prohibit it."],
+      ["Underhang.", "Too much empty pallet edge wastes trailer space and lets the load shift. Center the pattern."],
+      ["Load height and weight.", "Check the customer's or retailer's maximum height, your racking clearance and the trailer's door height, plus any weight limit."],
+      ["Trailer fit.", "A pattern that fits the pallet also has to fit the truck. 48 × 40 pallets load two across in a 53 ft trailer; check how the load height lets you double-stack."],
+      ["Labels and orientation.", "Make sure case labels face out where the customer needs to scan them, and that \"this side up\" cases stay upright."],
+    ],
+  },
+  {
+    id: "spreadsheets",
+    h: "Why not a spreadsheet?",
+    paras: [
+      "A spreadsheet can do the Ti-Hi arithmetic for one orientation. It cannot easily try every orientation and block split, draw each layer, check the load in 3D, or produce a report a plant or customer will accept. Pallet stacking (or pallet building and pallet configuration) software does all of that in seconds, so you spend your time choosing the right pattern instead of drawing it.",
+      "For a quick count, the free Cases per Pallet Calculator gives Ti, Hi and total cases with no login. When you need ranked interlock patterns, mixed-case pallets, 3D and PDF reports, start the 7-day free trial.",
+    ],
   },
 ];
 
@@ -74,8 +128,12 @@ export default function PalletStackingSoftwarePage() {
         { k: "Check it in 3D", v: "Inspect the load, adjust layers, and plan how it fills the trailer." },
         { k: "Export the report", v: "Save it to the cloud and export a PDF ready to share." },
       ]}
+      guide={GUIDE}
       faq={faq}
       related={[
+        ["/tools/cases-per-pallet-calculator", "Free cases per pallet calculator"],
+        ["/compare/best-pallet-pattern-software", "Best pallet pattern software compared"],
+        ["/stack-report/pallet-stacking-patterns-explained", "Pallet stacking patterns explained"],
         ["/mixed-pallet-building-software", "Mixed pallet building software"],
         ["/tools/case-size-calculator", "Free case size calculator"],
         ["/faq", "Pallet pattern FAQ"],

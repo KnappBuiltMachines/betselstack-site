@@ -8,11 +8,19 @@ import "./tools.css";
 export const metadata = {
   title: "Free Packaging Engineering Tools",
   description:
-    "Free tools for packaging engineers from Betsel Stack: a Case Size Calculator and a Sustainable Packaging Library of materials, regulations and Green Guides claims. No login needed.",
+    "Free tools for packaging engineers from Betsel Stack: a Cases per Pallet (Ti-Hi) Calculator, a Case Size Calculator and a Sustainable Packaging Library of materials, regulations and Green Guides claims. No login needed.",
   alternates: { canonical: "/tools" },
 };
 
 const TOOLS = [
+  {
+    href: "/tools/cases-per-pallet-calculator",
+    tag: "Pallet loads",
+    title: "Cases per Pallet Calculator",
+    text:
+      "Enter your case and pallet sizes. Get cases per layer (Ti), layers (Hi), total cases, load height and weight, with a drawing of the layer.",
+    go: "Open the calculator",
+  },
   {
     href: "/tools/case-size-calculator",
     tag: "Case sizing",
