@@ -38,6 +38,11 @@ const INK = [20, 22, 26];
 const MUTED = [110, 116, 126];
 const LINE = [205, 209, 214];
 const SHADE = [244, 245, 247];
+const RATING = {
+  Low: { solid: [46, 157, 91], tint: [191, 229, 205] },
+  Medium: { solid: [212, 138, 0], tint: [246, 220, 156] },
+  High: { solid: [209, 67, 67], tint: [243, 185, 185] },
+};
 
 // Student Edition mark (see public/student-edition.js).
 function loadStudentMark() {
@@ -152,6 +157,58 @@ export async function exportPlanPdf(doc, fileName, branding, options = {}) {
     y += 10;
   };
 
+  const subhead = (text) => {
+    ensure(lh(10.5) + 72); // keep the heading with its table header and first row
+    y += 4;
+    setFont(10.5, "bold", INK);
+    const linesArr = pdf.splitTextToSize(pdfText(text), CW);
+    linesArr.forEach((ln) => { pdf.text(ln, M, y + 10.5); y += lh(10.5); });
+    y += 3;
+  };
+
+  // Risk rating: solid level badge + score, banded scale bar and marker.
+  const rating = (b) => {
+    const h = 62;
+    ensure(h + 10);
+    const C = RATING[b.level] || RATING.Low;
+    const bw = 128;
+    pdf.setDrawColor(...LINE);
+    pdf.setLineWidth(0.5);
+    pdf.setFillColor(250, 251, 252);
+    pdf.rect(M, y, CW, h, "FD");
+    pdf.setFillColor(...C.solid);
+    pdf.rect(M, y, bw, h, "F");
+    setFont(7.5, "bold", [255, 255, 255]);
+    pdf.text(pdfText((b.label || "Risk rating").toUpperCase()), M + 12, y + 20);
+    setFont(20, "bold", [255, 255, 255]);
+    pdf.text(pdfText(b.level), M + 12, y + 44);
+
+    const x0 = M + bw + 14;
+    const bwid = CW - bw - 28;
+    setFont(13, "bold", INK);
+    const sc = String(b.score);
+    pdf.text(sc, x0, y + 20);
+    const scW = pdf.getTextWidth(sc);
+    setFont(9.5, "normal", MUTED);
+    pdf.text(pdfText(` of ${b.max} points${b.caption ? `  |  ${b.caption}` : ""}`), x0 + scW, y + 20);
+
+    const max = Math.max(Number(b.max) || 1, 1);
+    const [t1, t2] = b.thresholds || [10, 20];
+    const by = y + 29;
+    const bh = 7;
+    const xs = (v) => x0 + Math.min(1, Math.max(0, v / max)) * bwid;
+    pdf.setFillColor(...RATING.Low.tint); pdf.rect(x0, by, xs(t1) - x0, bh, "F");
+    pdf.setFillColor(...RATING.Medium.tint); pdf.rect(xs(t1), by, xs(t2) - xs(t1), bh, "F");
+    pdf.setFillColor(...RATING.High.tint); pdf.rect(xs(t2), by, x0 + bwid - xs(t2), bh, "F");
+    pdf.setFillColor(...INK);
+    pdf.rect(xs(Number(b.score) || 0) - 1.5, by - 3, 3, bh + 6, "F");
+    if (b.scale) {
+      setFont(8, "normal", MUTED);
+      pdf.text(pdfText(b.scale), x0, y + 52);
+    }
+    y += h + 10;
+  };
+
   // ---- Company logo / name (page 1) ----------------------------------------
   if (B.logoDataUrl || B.companyName) {
     const bandTop = 34;
@@ -247,6 +304,8 @@ export async function exportPlanPdf(doc, fileName, branding, options = {}) {
     y += 8;
     s.blocks.forEach((b) => {
       if (b.type === "p") para(b.text);
+      else if (b.type === "h") subhead(b.text);
+      else if (b.type === "rating") rating(b);
       else if (b.type === "note") para(b.text, { size: 8.5, style: "italic", color: MUTED });
       else if (b.type === "list") list(b.items, b.ordered);
       else if (b.type === "kv") table([{ label: "", w: 35 }, { label: "", w: 65 }], b.rows, { kv: true });

@@ -8,9 +8,11 @@ import {
   lineTrialsOf, starterLineTrials, blankLineTrial,
 } from "@/lib/qualification/engine";
 import DocumentView from "@/components/qualification/DocumentView";
+import ComplexityStep from "@/components/qualification/ComplexityStep";
+import { COMPLEXITY_FACTORS, COMPLEXITY_SCALE_TEXT, fmtPts } from "@/lib/qualification/complexity";
 import { useBranding } from "@/components/qualification/branding";
 
-const STEPS = ["Identification", "Product", "Packaging Materials", "Distribution", "Background & Scope", "Line Trials", "Tests & Review"];
+const STEPS = ["Identification", "Product", "Packaging Materials", "Distribution", "Complexity & Risk", "Background & Scope", "Line Trials", "Tests & Review"];
 const LAST = STEPS.length - 1;
 
 // ---------- small field helpers ----------
@@ -60,6 +62,7 @@ export default function PlanWizard({ plan }) {
     return {
       ...rest,
       lineTrials: lt.length ? lt.map((t) => ({ ...t })) : starterLineTrials(),
+      complexity: { ...(base.complexity || {}) },
       approvers: approversOf(base).map((a) => ({ ...a })),
     };
   });
@@ -118,6 +121,23 @@ export default function PlanWizard({ plan }) {
       [list[idx], list[to]] = [list[to], list[idx]];
       return { ...s, lineTrials: list };
     });
+
+  // ---------- complexity-risk assessment ----------
+  const setCx = (id, key) =>
+    setInputs((s) => {
+      const next = { ...(s.complexity || {}) };
+      if (key) next[id] = key; else delete next[id];
+      return { ...s, complexity: next };
+    });
+  const fillCxLowest = () =>
+    setInputs((s) => {
+      const next = { ...(s.complexity || {}) };
+      COMPLEXITY_FACTORS.forEach((f) => {
+        if (!next[f.id]) next[f.id] = f.options.reduce((lo, o) => (o.points < lo.points ? o : lo)).key;
+      });
+      return { ...s, complexity: next };
+    });
+  const clearCx = () => setInputs((s) => ({ ...s, complexity: {} }));
 
   // ---------- approvers ----------
   const setApprover = (idx, k, v) =>
@@ -181,7 +201,7 @@ export default function PlanWizard({ plan }) {
         <div className={`qp-risk qp-risk--${risk.level.toLowerCase()}`}>
           <span>Risk</span>
           <strong>{risk.level}</strong>
-          <em>{risk.score} pts &middot; {computed.tests.length} tests</em>
+          <em>{fmtPts(risk.score)} pts &middot; {computed.tests.length} tests</em>
         </div>
       </div>
 
@@ -297,6 +317,19 @@ export default function PlanWizard({ plan }) {
         )}
 
         {step === 4 && (
+          <ComplexityStep
+            value={inputs.complexity}
+            onSet={setCx}
+            onFillLowest={fillCxLowest}
+            onClear={clearCx}
+            assessment={computed.complexity}
+            risk={risk}
+            includeDefinitions={inputs.includeDefinitions}
+            onIncludeDefinitions={set("includeDefinitions")}
+          />
+        )}
+
+        {step === 5 && (
           <div className="qp-grid">
             <Field label="Background" hint="Why is this qualification needed? Blank lines start new paragraphs." wide>
               <Area value={inputs.background} onChange={set("background")} rows={5} />
@@ -313,7 +346,7 @@ export default function PlanWizard({ plan }) {
           </div>
         )}
 
-        {step === 5 && (
+        {step === 6 && (
           <div>
             <p className="qp-sub" style={{ marginBottom: 14 }}>
               Line trials prove the packaging runs on your production equipment. Add a step for each part of your
@@ -375,14 +408,22 @@ export default function PlanWizard({ plan }) {
             <div className={`qp-riskcard qp-riskcard--${risk.level.toLowerCase()}`}>
               <div>
                 <div className="qp-riskcard__lvl">{risk.level} risk</div>
-                <div className="qp-sub">{risk.score} of {risk.max} points &middot; Low 0–9 &middot; Medium 10–19 &middot; High 20+</div>
+                <div className="qp-sub">{fmtPts(risk.score)} of {fmtPts(risk.max)} points &middot; {COMPLEXITY_SCALE_TEXT}</div>
+                <div className="qp-hint">
+                  {risk.basis === "complexity"
+                    ? `Complexity-risk assessment: ${computed.complexity.answered} of ${computed.complexity.total} factors rated.`
+                    : "Complexity-risk assessment not completed — rating based on distribution exposure."}
+                </div>
+                <div className="qp-hint">Testing level: <strong>{risk.testLevel}</strong> (higher of the rating and distribution exposure, {computed.exposure.level}).</div>
                 {risk.overrides.map((o) => <div key={o} className="qp-hint">{o}</div>)}
+                <button type="button" className="btn btn--ghost" style={{ marginTop: 10 }} onClick={() => setStep(4)}>Edit assessment</button>
               </div>
               <table className="qp-mini">
                 <tbody>
-                  {risk.factors.map((f) => (
-                    <tr key={f.factor}><td>{f.factor}</td><td>{f.value}</td><td>{f.points}</td></tr>
+                  {computed.complexity.groups.map((g) => (
+                    <tr key={g.id}><td>{g.title}</td><td>of {fmtPts(g.max)}</td><td>{fmtPts(g.score)}</td></tr>
                   ))}
+                  <tr><td>Distribution exposure</td><td>{computed.exposure.level}, of {computed.exposure.max}</td><td>{fmtPts(computed.exposure.score)}</td></tr>
                 </tbody>
               </table>
             </div>

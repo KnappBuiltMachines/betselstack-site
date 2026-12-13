@@ -2,8 +2,38 @@
 // Renders a qualification plan document (from composeDocument) as HTML "paper".
 // The PDF exporter draws from the exact same section model.
 
+function RatingBlock({ b }) {
+  const max = Math.max(Number(b.max) || 1, 1);
+  const [t1, t2] = b.thresholds || [10, 20];
+  const pct = (v) => `${Math.min(100, Math.max(0, (v / max) * 100))}%`;
+  const lvl = String(b.level || "Low").toLowerCase();
+  return (
+    <div className={`qp-rating qp-rating--${lvl}`}>
+      <div className="qp-rating__badge">
+        <span>{b.label || "Risk rating"}</span>
+        <strong>{b.level}</strong>
+      </div>
+      <div className="qp-rating__body">
+        <div className="qp-rating__score">
+          <strong>{Number(b.score).toString()}</strong> of {Number(b.max).toString()} points
+          {b.caption && <em> &middot; {b.caption}</em>}
+        </div>
+        <div className="qp-rating__bar" aria-hidden="true">
+          <i className="qp-rating__band qp-rating__band--low" style={{ width: pct(t1) }} />
+          <i className="qp-rating__band qp-rating__band--medium" style={{ width: `calc(${pct(t2)} - ${pct(t1)})` }} />
+          <i className="qp-rating__band qp-rating__band--high" style={{ flex: 1 }} />
+          <b className="qp-rating__mark" style={{ left: pct(b.score) }} />
+        </div>
+        {b.scale && <div className="qp-rating__scale">{b.scale}</div>}
+      </div>
+    </div>
+  );
+}
+
 function Block({ b, secNum }) {
   if (b.type === "p") return <p className="qp-p">{b.text}</p>;
+  if (b.type === "h") return <h3 className="qp-h">{b.text}</h3>;
+  if (b.type === "rating") return <RatingBlock b={b} />;
   if (b.type === "note") return <p className="qp-note">{b.text}</p>;
   if (b.type === "list") {
     const Tag = b.ordered ? "ol" : "ul";
