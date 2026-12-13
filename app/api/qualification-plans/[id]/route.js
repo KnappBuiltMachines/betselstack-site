@@ -48,9 +48,9 @@ export async function PATCH(request, { params }) {
   const { data: current, error: loadError } = await load(supabase, user.id, id);
   if (loadError) return new NextResponse("Not found", { status: 404 });
 
-  const locked = ["approved", "completed", "obsolete"].includes(current.status);
+  const locked = ["approved", "results_review", "completed", "obsolete"].includes(current.status);
   if (locked && !body.newRevision) {
-    return new NextResponse("Approved, completed or obsolete plans can only be changed by creating a new revision.", { status: 409 });
+    return new NextResponse("Approved, results-review, completed or obsolete plans can only be changed by creating a new revision.", { status: 409 });
   }
 
   let update;

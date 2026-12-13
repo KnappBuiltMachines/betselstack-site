@@ -368,3 +368,4 @@ select.input { appearance: auto; }
 }
 .qp-cx__summary.qp-riskcard--low { border-left-color: #5fd38d; }
 .qp-cx__summary.qp-riskcard--high { border-left-color: #ff7b7b; }
+.qp-status--results_review { color: var(--amber); border-color: rgba(253,180,16,0.4); background: rgba(253,180,16,0.06); }

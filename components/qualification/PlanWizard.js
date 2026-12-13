@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   OPTIONS, emptyInputs, buildPlan, composeDocument, nextRevision, approversOf,
-  lineTrialsOf, starterLineTrials, blankLineTrial,
+  lineTrialsOf, starterLineTrials, blankLineTrial, STATUS_LABELS,
 } from "@/lib/qualification/engine";
 import DocumentView from "@/components/qualification/DocumentView";
 import ComplexityStep from "@/components/qualification/ComplexityStep";
@@ -70,7 +70,7 @@ export default function PlanWizard({ plan }) {
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [preview, setPreview] = useState(false);
-  const mustRevise = editing && ["approved", "completed", "obsolete"].includes(plan.status);
+  const mustRevise = editing && ["approved", "results_review", "completed", "obsolete"].includes(plan.status);
   const [asRevision, setAsRevision] = useState(mustRevise);
   const [revNote, setRevNote] = useState("");
   const { branding } = useBranding();
@@ -466,7 +466,7 @@ export default function PlanWizard({ plan }) {
             {editing && (
               <div className="qp-revbox">
                 {mustRevise ? (
-                  <p>This plan is <strong>{plan.status === "completed" ? "Completed" : plan.status === "obsolete" ? "Obsolete" : "Approved"}</strong>. Saving will create <strong>Rev {nextRevision(plan.revision)}</strong> as a new draft; it will need new signatures and results.</p>
+                  <p>This plan is <strong>{STATUS_LABELS[plan.status] || "Approved"}</strong>. Saving will create <strong>Rev {nextRevision(plan.revision)}</strong> as a new draft; it will need new signatures and results.</p>
                 ) : (
                   <Check label={`Save as new revision (Rev ${nextRevision(plan.revision)})`} checked={asRevision} onChange={setAsRevision} />
                 )}

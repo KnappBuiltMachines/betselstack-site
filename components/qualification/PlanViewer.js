@@ -7,6 +7,7 @@ import {
   composeDocument,
   buildPlan,
   approversOf,
+  resultsApproversOf,
   fmtDateTime,
   STATUS_LABELS,
   RESULT_OPTIONS,
@@ -20,8 +21,9 @@ import BrandingSettings from "@/components/qualification/BrandingSettings";
 const STATUS_HELP = {
   draft: "Edit freely. Submit for approval when the plan is ready.",
   in_review: "Waiting for signatures. The plan becomes Approved when every role has signed.",
-  approved: "Approved and locked. Record lab, distribution and line-trial results below, then complete the qualification.",
-  completed: "Qualification complete. To change the plan, create a new revision.",
+  approved: "Approved and locked. Record the lab, distribution and line-trial results, write the results report, confirm who approves the results, then submit the results for approval.",
+  results_review: "Results submitted. Waiting for results signatures — the qualification is Completed when every role has signed.",
+  completed: "Qualification complete — results approved and signed. To change the plan, create a new revision.",
   obsolete: "Obsolete — kept for the record. Create a new revision to reuse it.",
 };
 
@@ -30,14 +32,18 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
   const [plan, setPlan] = useState(initialPlan);
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
-  const [signing, setSigning] = useState(null); // approver being signed
+  const [signing, setSigning] = useState(null); // { approver, kind: "plan" | "results" }
   const [sigName, setSigName] = useState("");
   const [sigOk, setSigOk] = useState(false);
   const [results, setResults] = useState(() => ({ ...(initialPlan.results?.tests || {}) }));
   const [dirty, setDirty] = useState(false);
-  const [outcome, setOutcome] = useState("qualified");
-  const [conclNotes, setConclNotes] = useState("");
-  const [conclName, setConclName] = useState("");
+  const initReport = (p) => ({
+    outcome: "qualified", summary: "", deviations: "", recommendations: "",
+    preparedBy: p.inputs?.preparedBy || "",
+    ...(p.results?.report || {}),
+  });
+  const [report, setReport] = useState(() => initReport(initialPlan));
+  const [rApprovers, setRApprovers] = useState(() => resultsApproversOf(initialPlan));
   const { branding, save: saveBranding } = useBranding();
   const [brandOpen, setBrandOpen] = useState(false);
 
@@ -71,6 +77,8 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
       const next = await res.json();
       setPlan(next);
       setResults({ ...(next.results?.tests || {}) });
+      setReport(initReport(next));
+      setRApprovers(resultsApproversOf(next));
       setBusy("");
       return true;
     } catch (e) {
@@ -81,7 +89,8 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
   }
 
   async function sign() {
-    const ok = await workflow("sign", { approverId: signing.id, name: sigName, confirm: sigOk }, "sign");
+    const action = signing.kind === "results" ? "sign_results" : "sign";
+    const ok = await workflow(action, { approverId: signing.approver.id, name: sigName, confirm: sigOk }, "sign");
     if (ok) {
       setSigning(null);
       setSigName("");
@@ -89,16 +98,37 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
     }
   }
 
+  const draft = () => ({ results, report, approvers: rApprovers });
+
   async function saveResults() {
-    if (await workflow("results", { results }, "results")) setDirty(false);
+    if (await workflow("results", draft(), "results")) setDirty(false);
   }
 
-  async function complete() {
-    if (dirty && !(await workflow("results", { results }, "results"))) return;
-    setDirty(false);
-    if (!window.confirm(`Complete ${plan.plan_number} as "${OUTCOME_LABELS[outcome]}"?`)) return;
-    await workflow("complete", { outcome, notes: conclNotes, name: conclName }, "complete");
+  async function submitResults() {
+    if (!window.confirm(`Submit the results for ${plan.plan_number} Rev ${plan.revision} for approval as "${OUTCOME_LABELS[report.outcome]}"? Results and the report are locked while in review.`)) return;
+    if (await workflow("submit_results", draft(), "submit_results")) setDirty(false);
   }
+
+  const setRep = (k) => (e) => {
+    setDirty(true);
+    setReport((r) => ({ ...r, [k]: e.target.value }));
+  };
+  const setRA = (idx, k, v) => {
+    setDirty(true);
+    setRApprovers((list) => list.map((a, j) => (j === idx ? { ...a, [k]: v } : a)));
+  };
+  const addRA = () => {
+    setDirty(true);
+    setRApprovers((list) => [...list, { id: `ra${Date.now().toString(36)}`, role: "", name: "" }]);
+  };
+  const delRA = (idx) => {
+    setDirty(true);
+    setRApprovers((list) => list.filter((_, j) => j !== idx));
+  };
+  const resetRA = () => {
+    setDirty(true);
+    setRApprovers(approversOf(plan.inputs).map((a) => ({ ...a })));
+  };
 
   const setR = (id, k, v) => {
     setDirty(true);
@@ -130,7 +160,11 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
     }
   }
 
-  const locked = ["approved", "completed", "obsolete"].includes(plan.status);
+  const locked = ["approved", "results_review", "completed", "obsolete"].includes(plan.status);
+  const resultSigs = Array.isArray(plan.results?.signatures) ? plan.results.signatures : [];
+  const resultApprovers = resultsApproversOf(plan);
+  const resultSignedCount = resultApprovers.filter((a) => resultSigs.some((s) => s.approverId === a.id)).length;
+  const canSubmitResults = report.outcome && report.summary.trim() && report.preparedBy.trim().length >= 2 && rApprovers.some((a) => a.role.trim());
   const signedCount = approvers.filter((a) => approvals.some((s) => s.approverId === a.id)).length;
   const recordedCount = items.filter((t) => results[t.id]?.result).length;
 
@@ -166,8 +200,8 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
       {/* ---------- workflow status ---------- */}
       <div className="form-panel qp-flow">
         <ol className="qp-flow__track">
-          {["draft", "in_review", "approved", "completed"].map((s) => {
-            const order = ["draft", "in_review", "approved", "completed"];
+          {["draft", "in_review", "approved", "results_review", "completed"].map((s) => {
+            const order = ["draft", "in_review", "approved", "results_review", "completed"];
             const cur = order.indexOf(plan.status);
             const idx = order.indexOf(s);
             return (
@@ -191,8 +225,17 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
               Withdraw to draft
             </button>
           )}
+          {plan.status === "results_review" && (
+            <button className="btn btn--ghost" disabled={!!busy} onClick={() => workflow("withdraw_results")}>
+              Withdraw results to Approved
+            </button>
+          )}
           {plan.status === "completed" && (
-            <button className="btn btn--ghost" disabled={!!busy} onClick={() => workflow("reopen")}>
+            <button
+              className="btn btn--ghost"
+              disabled={!!busy}
+              onClick={() => window.confirm("Reopen the results? This clears the results signatures; the results must be submitted and signed again.") && workflow("reopen")}
+            >
               Reopen to edit results
             </button>
           )}
@@ -210,7 +253,7 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
         {/* ---------- approvals ---------- */}
         {plan.status !== "draft" && (
           <>
-            <h3 className="qp-h3">Approvals &middot; {signedCount} of {approvers.length} signed</h3>
+            <h3 className="qp-h3">Plan approvals &middot; {signedCount} of {approvers.length} signed</h3>
             <div className="qp-sigs">
               {approvers.map((a) => {
                 const s = approvals.find((x) => x.approverId === a.id);
@@ -227,7 +270,7 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
                       <button
                         className="btn btn--ghost"
                         onClick={() => {
-                          setSigning(a);
+                          setSigning({ approver: a, kind: "plan" });
                           setSigName(a.name || "");
                           setSigOk(false);
                         }}
@@ -246,7 +289,7 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
       </div>
 
       {/* ---------- results ---------- */}
-      {(plan.status === "approved" || plan.status === "completed") && (
+      {["approved", "results_review", "completed"].includes(plan.status) && (
         <div className="form-panel qp-flow">
           <h3 className="qp-h3" style={{ marginTop: 0 }}>
             Results &middot; {recordedCount} of {items.length} recorded
@@ -288,35 +331,106 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
             </table>
           </div>
 
-          {plan.status === "approved" && (
+          {/* ---------- results report ---------- */}
+          <h3 className="qp-h3">Results report</h3>
+          {plan.status === "approved" ? (
+            <div className="qp-grid">
+              <div className="field">
+                <label>Qualification outcome</label>
+                <select className="input" value={report.outcome} onChange={setRep("outcome")}>
+                  {Object.entries(OUTCOME_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label>Prepared by (your full name)</label>
+                <input className="input" value={report.preparedBy} onChange={setRep("preparedBy")} />
+              </div>
+              <div className="field qp-wide">
+                <label>Summary</label>
+                <textarea className="textarea" style={{ minHeight: 110 }} value={report.summary} onChange={setRep("summary")}
+                  placeholder="What was tested, how the packaging performed against the acceptance criteria, and the basis for the outcome. Blank lines start new paragraphs." />
+              </div>
+              <div className="field qp-wide">
+                <label>Deviations from the plan (one per line)</label>
+                <textarea className="textarea" style={{ minHeight: 70 }} value={report.deviations} onChange={setRep("deviations")}
+                  placeholder="e.g. Line 2 trial ran 3 h instead of 4 h due to a product changeover" />
+              </div>
+              <div className="field qp-wide">
+                <label>Recommendations &amp; follow-up actions (one per line)</label>
+                <textarea className="textarea" style={{ minHeight: 70 }} value={report.recommendations} onChange={setRep("recommendations")}
+                  placeholder="e.g. Update tray spec to 44 ECT before launch" />
+              </div>
+            </div>
+          ) : (
+            <p className="qp-sub">
+              {OUTCOME_LABELS[plan.results?.report?.outcome] || "—"}
+              {plan.results?.report?.preparedBy ? ` · prepared by ${plan.results.report.preparedBy}` : ""}
+              {plan.results?.submittedAt ? ` · submitted ${fmtDateTime(plan.results.submittedAt)}` : ""}. The full report is in the document below.
+            </p>
+          )}
+
+          {/* ---------- results approvers ---------- */}
+          {plan.status === "approved" ? (
             <>
+              <h3 className="qp-h3">Results approvers</h3>
+              <p className="qp-sub" style={{ marginBottom: 10 }}>
+                Each role signs the results the same way the plan was approved. Starts with the plan&rsquo;s approvers &mdash; add, remove or change roles as needed.
+              </p>
+              {rApprovers.map((a, k) => (
+                <div className="qp-approver-row" key={a.id}>
+                  <input className="input" value={a.role} onChange={(e) => setRA(k, "role", e.target.value)} placeholder="Role (e.g. Quality Assurance)" />
+                  <input className="input" value={a.name} onChange={(e) => setRA(k, "name", e.target.value)} placeholder="Name (optional)" />
+                  <button type="button" className="qp-x" onClick={() => delRA(k)} disabled={rApprovers.length <= 1} aria-label="Remove approver">&times;</button>
+                </div>
+              ))}
               <div className="qp-flow__btns">
-                <button className="btn btn--primary" disabled={!!busy || !dirty} onClick={saveResults}>
-                  {busy === "results" ? "Saving…" : dirty ? "Save results" : "Results saved"}
-                </button>
+                <button type="button" className="btn btn--ghost" onClick={addRA}>+ Add approver</button>
+                <button type="button" className="btn btn--ghost" onClick={resetRA}>Reset to plan approvers</button>
               </div>
 
-              <h3 className="qp-h3">Complete the qualification</h3>
-              <div className="qp-grid">
-                <div className="field">
-                  <label>Outcome</label>
-                  <select className="input" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
-                    {Object.entries(OUTCOME_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Your full name</label>
-                  <input className="input" value={conclName} onChange={(e) => setConclName(e.target.value)} />
-                </div>
-                <div className="field qp-wide">
-                  <label>Conclusion notes</label>
-                  <textarea className="textarea" style={{ minHeight: 90 }} value={conclNotes} onChange={(e) => setConclNotes(e.target.value)}
-                    placeholder="Summary of results, any conditions or follow-up actions." />
-                </div>
+              <div className="qp-flow__btns" style={{ marginTop: 22 }}>
+                <button className="btn btn--ghost" disabled={!!busy || !dirty} onClick={saveResults}>
+                  {busy === "results" ? "Saving…" : dirty ? "Save draft" : "Draft saved"}
+                </button>
+                <button className="btn btn--primary" disabled={!!busy || !canSubmitResults} onClick={submitResults}>
+                  {busy === "submit_results" ? "Submitting…" : "Submit results for approval"}
+                </button>
               </div>
-              <button className="btn btn--primary" disabled={!!busy || conclName.trim().length < 2} onClick={complete}>
-                {busy === "complete" ? "Completing…" : "Complete qualification"}
-              </button>
+              <p className="qp-hint">Every test and trial needs a result (use N/A for anything not run), plus an outcome, a summary and your name.</p>
+            </>
+          ) : (
+            <>
+              <h3 className="qp-h3">Results approvals &middot; {resultSignedCount} of {resultApprovers.length} signed</h3>
+              <div className="qp-sigs">
+                {resultApprovers.map((a) => {
+                  const sg = resultSigs.find((x) => x.approverId === a.id);
+                  return (
+                    <div key={a.id} className={`qp-sig ${sg ? "is-signed" : ""}`}>
+                      <div className="qp-sig__role">{a.role}</div>
+                      {sg ? (
+                        <div className="qp-sig__done">
+                          <strong>&#10003; {sg.name}</strong>
+                          <span>{fmtDateTime(sg.signedAt)}</span>
+                          {sg.email && <span>{sg.email}</span>}
+                        </div>
+                      ) : plan.status === "results_review" ? (
+                        <button
+                          className="btn btn--ghost"
+                          onClick={() => {
+                            setSigning({ approver: a, kind: "results" });
+                            setSigName(a.name || "");
+                            setSigOk(false);
+                          }}
+                        >
+                          Sign{a.name ? ` as ${a.name}` : ""}
+                        </button>
+                      ) : (
+                        <span className="qp-hint">Not signed</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </div>
@@ -334,7 +448,9 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
       {signing && (
         <div className="qp-modal" onClick={() => setSigning(null)}>
           <div className="qp-modal__inner qp-signbox form-panel" onClick={(e) => e.stopPropagation()}>
-            <h3 className="qp-h3" style={{ marginTop: 0 }}>Sign as {signing.role}</h3>
+            <h3 className="qp-h3" style={{ marginTop: 0 }}>
+              {signing.kind === "results" ? "Sign results" : "Sign"} as {signing.approver.role}
+            </h3>
             <p className="qp-sub" style={{ marginBottom: 16 }}>
               {plan.plan_number} Rev {plan.revision} &mdash; {plan.title}
             </p>
@@ -344,16 +460,24 @@ export default function PlanViewer({ initialPlan, studentEdition = false }) {
             </div>
             <label className="qp-check" style={{ alignItems: "flex-start" }}>
               <input type="checkbox" checked={sigOk} onChange={(e) => setSigOk(e.target.checked)} />
-              <span>
-                I have reviewed {plan.plan_number} Rev {plan.revision} and approve it as {signing.role}. I understand this
-                electronic signature is recorded with my name, account and the date and time.
-              </span>
+              {signing.kind === "results" ? (
+                <span>
+                  I have reviewed the results and results report for {plan.plan_number} Rev {plan.revision} and approve the
+                  qualification outcome &ldquo;{OUTCOME_LABELS[plan.results?.report?.outcome] || "—"}&rdquo; as {signing.approver.role}. I understand
+                  this electronic signature is recorded with my name, account and the date and time.
+                </span>
+              ) : (
+                <span>
+                  I have reviewed {plan.plan_number} Rev {plan.revision} and approve it as {signing.approver.role}. I understand this
+                  electronic signature is recorded with my name, account and the date and time.
+                </span>
+              )}
             </label>
             {err && <p className="qp-err">{err}</p>}
             <div className="qp-nav">
               <button className="btn btn--ghost" onClick={() => setSigning(null)}>Cancel</button>
               <button className="btn btn--primary" disabled={!!busy || !sigOk || sigName.trim().length < 2} onClick={sign}>
-                {busy === "sign" ? "Signing…" : "Sign and approve"}
+                {busy === "sign" ? "Signing…" : signing.kind === "results" ? "Sign and approve results" : "Sign and approve"}
               </button>
             </div>
           </div>
