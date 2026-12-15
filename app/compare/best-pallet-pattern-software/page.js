@@ -66,7 +66,7 @@ export default function BestPalletPatternSoftware() {
       columns={["Betsel Stack", "Cape Pack", "TOPS Pro", "Cube-IQ"]}
       rows={[
         ["Deployment", "Browser-based", "Cloud platform + desktop app", "Windows desktop", "Desktop optimization software"],
-        ["Pricing", "$29/mo or $279/yr, public", "Subscription bundles", "Quote; subscription or perpetual", "Quote-based"],
+        ["Pricing", "$29/mo or $279/yr, public", "From $960/yr (Essentials, paid yearly)", "Quote; subscription or perpetual", "Quote-based"],
         ["Free trial", "7 days, no credit card", "Yes, with an Esko account", "Contact vendor", "Contact vendor"],
         ["Pallet patterns", "Yes, ranked", "Yes", "Yes", "Yes"],
         ["Mixed-case pallets", "Yes", "Yes", "Yes", "Yes"],

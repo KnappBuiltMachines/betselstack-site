@@ -1,6 +1,8 @@
 // app/compare/cape-pack-alternative/page.js
 // Targets "cape pack vs tops" and "Cape Pack alternative" searches.
 // Keep competitor statements factual and sourced from public vendor pages.
+// Cape Pack prices checked Dec 15, 2026 on Esko's US-dollar store page:
+// https://site.esko.com/en/shop/software-overview/cape-pack (re-check every few months).
 // Layout, styling and structured data live in components/CompareLanding.js.
 
 import CompareLanding from "@/components/CompareLanding";
@@ -33,7 +35,7 @@ const faq = [
   },
   {
     q: "How much does Cape Pack cost?",
-    a: "Esko sells Cape Pack as subscription bundles (Essentials, Advanced and Prime) through its online store and sales team, and offers a free trial. Check Esko's site for current pricing. Betsel Stack is $29 per month or $279 per year.",
+    a: "As of December 15, 2026, Esko's online store lists Cape Pack Essentials at $960 per year, Advanced at $2,960 per year and Prime at $4,310 per year when paid yearly. Paying monthly on a yearly plan costs more: Essentials is $88.33 per month, or $1,060 per year. Esko also offers a free trial. Prices can change, so check Esko's store before you buy. Betsel Stack is $29 per month or $279 per year.",
   },
   {
     q: "Is there a simpler alternative to Cape Pack?",
@@ -65,17 +67,25 @@ export default function CapePackAlternative() {
       rows={[
         ["Vendor", "Betsel Stack", "Esko", "TOPS Software"],
         ["Deployment", "Browser-based, nothing to install", "Cloud platform, plus a desktop application", "Windows desktop application"],
-        ["Pricing", "$29/month or $279/year, listed publicly", "Subscription bundles (Essentials, Advanced, Prime)", "Quote-based; subscription or perpetual license"],
+        ["Pricing", "$29/month or $279/year, listed publicly", "From $960/year (Essentials); Advanced $2,960/year; Prime $4,310/year, paid yearly", "Quote-based; subscription or perpetual license"],
         ["Free trial", "7 days, self-serve, no credit card", "Free trial with an Esko account", "Contact the vendor"],
         ["Focus", "Pallet patterns, mixed-case pallets, 3D views, PDF reports", "Product, case and pallet optimization; ArtiosCAD integration", "Package design, palletizing, container and truck loading"],
         ["Best for", "Engineers who want fast pallet patterns without a big software purchase", "Teams in the Esko ecosystem optimizing packaging and pallets together", "Operations wanting a broad desktop design and loading suite"],
       ]}
       sections={[
         {
+          h: "What each one costs",
+          paras: [
+            "Betsel Stack is $279 per year, or $29 month to month. Cape Pack Essentials, Esko's entry bundle, is listed at $960 per year.",
+            "The bundles are not identical. Essentials includes compression strength analysis and ArtiosCAD integration, which Betsel Stack does not have. Esko lists its Case Design feature, which works out the case size from the product, starting with the Advanced bundle at $2,960 per year. Betsel Stack includes a Case Size Calculator in every plan.",
+            "Cape Pack prices are from Esko's online store in US dollars, paid yearly, checked December 15, 2026. TOPS Pro is sold by quote, so there is no public price to compare.",
+          ],
+        },
+        {
           h: "How to choose",
           paras: [
             "Start with the job you actually do every week. If it is designing the carton itself, running sustainability or carbon calculations, or planning full container loads, a broad suite like Cape Pack or TOPS Pro is built for that work.",
-            "If the weekly job is \"here is a case and a pallet, give me the best pattern and a report I can send,\" a focused tool gets you there faster and costs far less. That is the job Betsel Stack is built for.",
+            "If the weekly job is \"here is a case and a pallet, give me the best pattern and a report I can send,\" a focused tool gets you there faster and costs less. That is the job Betsel Stack is built for.",
           ],
           list: [
             ["Already use ArtiosCAD?", "Cape Pack's integration is a real advantage."],
