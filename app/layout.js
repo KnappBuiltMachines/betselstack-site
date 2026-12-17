@@ -1,4 +1,6 @@
 import "./globals.css";
+import "./holiday.css";
+import HolidayBar from "@/components/HolidayBar";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import { Analytics } from "@vercel/analytics/next";
@@ -64,6 +66,7 @@ export default function RootLayout({ children }) {
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSONLD) }}
         />
+        <HolidayBar />
         <SiteHeader />
         <main>{children}</main>
         <SiteFooter />
