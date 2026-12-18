@@ -108,6 +108,17 @@
     "#bsSim .pill.ok{border-color:#5ec97a;color:#5ec97a}#bsSim .pill.ip{border-color:#f5a623;color:#f5a623}",
     "#bsSim .err{color:#ff8a8a;font-size:13px;margin:8px 0}",
     "#bsSim .steps li{margin:4px 0;font-size:13px}",
+    "#bsSim .notes{background:#202a33;border:1px solid #2f4456;border-radius:8px;padding:4px 12px 8px;margin:10px 0}",
+    "#bsSim .notes summary{color:#7ac8ff;font:12px 'Share Tech Mono',monospace;letter-spacing:1px}",
+    "#bsSim .notes p{margin:6px 0;font-size:13px;color:#d7dde3}",
+    "#bsSim .lab{border:1px solid #3a3a3a;border-radius:8px;margin:12px 0;overflow:hidden}",
+    "#bsSim .lab .lh{background:#26282c;padding:8px 12px;font:12px 'Share Tech Mono',monospace;letter-spacing:1px;display:flex;justify-content:space-between}",
+    "#bsSim .lab .tr{display:flex;gap:10px;padding:8px 12px;border-top:1px solid #2f3236;font-size:13px}",
+    "#bsSim .lab .tr .ic{flex:none;width:44px;font:700 11px 'Share Tech Mono',monospace;text-align:center;border-radius:4px;padding:2px 0;height:20px}",
+    "#bsSim .lab .ic.p{background:rgba(94,201,122,.15);color:#5ec97a}#bsSim .lab .ic.f{background:rgba(232,85,85,.15);color:#ff8a8a}",
+    "#bsSim .lab .fx{padding:8px 12px 10px;border-top:1px solid #2f3236;background:#22252a;font-size:13px}",
+    "#bsSim .lab .fx ul{margin:4px 0 0;padding-left:18px}#bsSim .lab .fx li{margin:3px 0}",
+    "#bsSim .fb.nt{background:#262a2f;border:1px solid #4a4d52}",
     "#bsSimTab{position:fixed;right:0;top:120px;z-index:5100;background:#f5a623;color:#1a1a1a;border:none;border-radius:6px 0 0 6px;padding:10px 8px;cursor:pointer;font:600 12px 'Share Tech Mono',monospace;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:-4px 0 12px rgba(0,0,0,.4)}",
     ".bsSimHi{position:fixed;z-index:5090;border:3px solid #f5a623;border-radius:6px;pointer-events:none;box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 18px #f5a623;animation:bsSimP 1s ease-in-out 3}",
     "@keyframes bsSimP{50%{box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 4px #f5a623}}",
@@ -261,6 +272,21 @@
   var AVATAR = svg(40, 40, '<circle cx="20" cy="20" r="19" fill="#2c2f34" stroke="' + GOLD + '" stroke-width="2"/><circle cx="20" cy="15" r="6.5" fill="' + GOLD + '"/><path d="M8 33c2-7 7-10 12-10s10 3 12 10" fill="' + GOLD + '"/>');
   function dana(text, name) {
     return '<div class="dana"><div style="width:40px;flex:none">' + AVATAR + '</div><div class="msg"><div class="who">' + esc(name || "DANA REYES · SENIOR PACKAGING ENGINEER") + "</div>" + rich(text) + "</div></div>";
+  }
+
+  function notesCard(lines) {
+    if (!lines || !lines.length) return "";
+    return '<details class="notes" open><summary>DANA\'S NOTES · WHAT YOU NEED TO KNOW</summary>' + lines.map(function (l) { return "<p>" + rich(l) + "</p>"; }).join("") + "</details>";
+  }
+  function labReport(r, test) {
+    if (!r) return "";
+    var h = '<div class="lab"><div class="lh"><span>LAB REPORT · ' + esc(test || "ISTA 3E") + '</span><span style="color:' + (r.pass ? GN : RD) + '">' + (r.pass ? "PASSED" : "FAILED") + "</span></div>";
+    h += r.tests.map(function (t) {
+      return '<div class="tr"><span class="ic ' + (t.pass ? "p" : "f") + '">' + (t.pass ? "PASS" : "FAIL") + "</span><div><b>" + esc(t.name) + "</b><br>" + esc(t.note) + "</div></div>";
+    }).join("");
+    if (r.fixes && r.fixes.length) h += '<div class="fx"><b>Ways to fix it</b> (pick one, combine them, or try your own idea):<ul>' + r.fixes.map(function (f) { return "<li>" + rich(f) + "</li>"; }).join("") + "</ul></div>";
+    if (r.notes && r.notes.length) h += '<div class="fx">' + r.notes.map(function (n) { return '<div style="margin:4px 0">' + rich(n) + "</div>"; }).join("") + "</div>";
+    return h + "</div>";
   }
 
   // ── highlight builder elements ("Show me where") ────────────────────
@@ -511,15 +537,24 @@
     h += '<div class="lbl">Step ' + s.number + " of " + run.scenario.steps + " · " + esc(s.title) + "</div>";
     h += dana(s.story);
     h += visual(s.visual, run.params, run.known, false);
+    h += notesCard(s.learn);
     h += '<div class="task">' + rich(s.task) + "</div>";
     if (s.highlight && s.highlight.length) h += '<button class="btn g" data-do="hi">Show me where in the builder</button>';
-    if (S.lastResult && !S.lastResult.correct && !S.lastResult.advanced) {
-      h += '<div class="fb no"><b>Not quite.</b> ' + rich(S.lastResult.feedback) + '<div class="why">' + S.lastResult.triesLeft + " " + (S.lastResult.triesLeft === 1 ? "try" : "tries") + " left on this step.</div></div>";
+    var lr = S.lastResult, left = function (n) { return '<div class="why">' + n + " " + (n === 1 ? "try" : "tries") + " left on this step.</div>"; };
+    if (lr && lr.retry) {
+      h += '<div class="fb nt">' + rich(lr.feedback) + "</div>";
+    } else if (lr && !lr.correct && !lr.advanced) {
+      if (lr.report) h += labReport(lr.report) + '<div class="fb no">' + rich(lr.feedback) + left(lr.triesLeft) + "</div>";
+      else h += '<div class="fb no"><b>Not quite.</b> ' + rich(lr.feedback) + left(lr.triesLeft) + "</div>";
+    } else if (!lr) {
+      // After a reload: show the last result for this step, if there was one.
+      var hs = run.history[run.currentStep - 1];
+      if (hs && hs.tries > 0 && hs.lastFeedback) h += '<div class="fb no" style="white-space:pre-line">' + esc(hs.lastFeedback) + left(run.triesLeft) + "</div>";
     }
     h += s.inputs.map(field).join("");
     if (S.err) h += '<div class="err">' + esc(S.err) + "</div>";
-    h += '<button class="btn" data-do="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : "Check my answer") + "</button>";
-    h += '<div style="color:#888;font-size:12px;margin-top:8px">Points this step: 10 on the first try, 7 on the second, 4 on the third.</div>';
+    h += '<button class="btn" data-do="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : esc(s.submitLabel || "Check my answer")) + "</button>";
+    h += '<div style="color:#888;font-size:12px;margin-top:8px">' + (s.submitLabel ? "Points: 10 if your first design passes, 7 on the second, 4 on the third." : "Points this step: 10 on the first try, 7 on the second, 4 on the third.") + "</div>";
     if (run.currentStep > 1) h += '<div class="lbl">Earlier steps</div>' + reviewList(run);
     return h;
   }
@@ -527,6 +562,7 @@
   function viewResult() {
     var r = S.lastResult, s = S.lastStep, next = S.pending;
     var h = '<div class="lbl">Step ' + s.number + " · " + esc(s.title) + "</div>";
+    if (r.report) h += labReport(r.report);
     if (r.correct) h += '<div class="fb ok"><b>' + esc(r.feedback) + "</b> +" + r.points + " points</div>";
     else h += '<div class="fb rv"><b>' + esc(r.feedback) + "</b><div class=\"why\">" + rich(r.reveal || "") + "</div></div>";
     if (r.why) h += dana(r.why);
