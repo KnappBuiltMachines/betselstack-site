@@ -307,6 +307,72 @@
   }
   function clearHi() { Array.prototype.forEach.call(document.querySelectorAll(".bsSimHi"), function (n) { n.remove(); }); }
 
+  // ── the student's builder setup, saved with the run ──────────────────
+  // So leaving and coming back doesn't lose the case, pallet and trailer.
+  var WS = { last: "", timer: null };
+  function builderHasWork() {
+    try { return typeof ST !== "undefined" && ST.cases && ST.cases.some(function (c) { return parseFloat(c.w) > 0 && parseFloat(c.l) > 0 && parseFloat(c.h) > 0; }); } catch (e) { return false; }
+  }
+  function snapshot() {
+    try {
+      if (typeof _buildKBM !== "function") return null;
+      var b = _buildKBM();
+      return { version: b.version, state: b.state, truck: b.truck };
+    } catch (e) { return null; }
+  }
+  function saveWorkspace(useBeacon) {
+    if (!S.run || S.run.status !== "in_progress") return;
+    var snap = snapshot();
+    if (!snap || !builderHasWork()) return;
+    var json = JSON.stringify(snap);
+    if (json === WS.last) return;
+    WS.last = json;
+    var body = JSON.stringify({ runId: S.run.id, state: snap });
+    try {
+      fetch("/api/simulation/workspace", { method: "POST", credentials: "same-origin", keepalive: !!useBeacon, headers: { "Content-Type": "application/json" }, body: body }).catch(function () { WS.last = ""; });
+    } catch (e) { WS.last = ""; }
+  }
+  function applyWorkspace(ws) {
+    try {
+      if (typeof _restoreKBM !== "function") return false;
+      _restoreKBM(ws);
+      WS.last = JSON.stringify(ws);
+      return true;
+    } catch (e) { return false; }
+  }
+  function applySetup(set) {
+    if (!set) return;
+    try {
+      if (set.pallet && typeof selPal === "function" && ST.palletKey !== set.pallet) selPal(set.pallet);
+      if (set.trailer && typeof trkSelectType === "function") {
+        var r = document.querySelector('input[name="trkType"][value="' + set.trailer + '"]');
+        if (r) r.checked = true;
+        trkSelectType(set.trailer);
+      }
+      if (set.payloadLb && typeof TRK !== "undefined") { TRK.payloadLb = set.payloadLb; if (typeof trkPayloadUpdate === "function") trkPayloadUpdate(); }
+    } catch (e) {}
+  }
+  function note(msg) { if (typeof _showNotification === "function") _showNotification(msg, false); }
+  function restoreForRun(run, isNew) {
+    S.wsOffer = null;
+    if (isNew) { applySetup(run.builderSetup); note("Simulation: pallet, trailer and payload set from the spec sheet."); return; }
+    if (run.status !== "in_progress") return;
+    // Give the builder a moment to finish starting up before restoring into it.
+    setTimeout(function () { restoreLater(run); }, 1200);
+  }
+  function restoreLater(run) {
+    api("/api/simulation/workspace?id=" + encodeURIComponent(run.id)).then(function (w) {
+      if (w.workspace) {
+        if (!builderHasWork()) { if (applyWorkspace(w.workspace)) note("Simulation: restored your builder setup for this scenario."); }
+        else if (JSON.stringify(w.workspace) !== JSON.stringify(snapshot())) { S.wsOffer = w.workspace; render(true); }
+        else WS.last = JSON.stringify(w.workspace);
+      } else if (!builderHasWork()) applySetup(run.builderSetup);
+    }).catch(function () {});
+  }
+  setInterval(function () { if (S.on) saveWorkspace(false); }, 15000);
+  window.addEventListener("pagehide", function () { saveWorkspace(true); });
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveWorkspace(true); });
+
   // ── layout: make room for the panel ─────────────────────────────────
   function layout() {
     var open = S.on && !S.min;
@@ -385,6 +451,7 @@
     renderLoading();
     return api("/api/simulation/run?id=" + encodeURIComponent(id)).then(function (j) {
       S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+      restoreForRun(j.run, false);
     }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
   }
   function goHome() {
@@ -397,13 +464,16 @@
       if (!confirm("Start a new scenario? Your unfinished run will be saved in your history as not finished.")) return;
     }
     renderLoading();
+    saveWorkspace(false);
     api("/api/simulation/start", { scenario: id }).then(function (j) {
       S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+      WS.last = ""; restoreForRun(j.run, true);
     }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
   }
   function submit() {
     if (S.busy || !S.run || !S.run.step) return;
     S.busy = true; S.err = ""; render();
+    saveWorkspace(false);
     api("/api/simulation/answer", { runId: S.run.id, step: S.run.step.number, answer: S.draft }).then(function (j) {
       S.busy = false;
       S.lastResult = j.result;
@@ -426,6 +496,8 @@
     if (d === "hi") highlight((S.run && S.run.step && S.run.step.highlight) || []);
     if (d === "home") goHome();
     if (d === "review") { S.view = "run"; render(); }
+    if (d === "wsrestore" && S.wsOffer) { if (applyWorkspace(S.wsOffer)) note("Simulation: restored your builder setup for this scenario."); S.wsOffer = null; render(true); }
+    if (d === "wskeep") { S.wsOffer = null; saveWorkspace(false); render(true); }
   }
   function onInput(e) {
     var el = e.target, k = el.getAttribute("data-k");
@@ -531,6 +603,10 @@
         '<button class="btn" data-do="start" data-v="' + esc(run.scenario.id) + '">Start again with new numbers</button><button class="btn g" data-do="home">Back to scenarios</button>';
     }
     prefill(run);
+    if (S.wsOffer) {
+      h += '<div class="card"><b>Your builder setup for this scenario is saved.</b><div style="font-size:13px;color:#bbb;margin-top:4px">The builder has something else in it right now. Load the case, pallet and trailer you were using in this run?</div>' +
+        '<div class="row"><button class="btn" data-do="wsrestore">Restore my setup</button><button class="btn g" data-do="wskeep">Keep what\'s open</button></div></div>';
+    }
     var s = run.step;
     if (s.number === 1 && run.history[0].tries === 0) h += dana(run.opening);
     h += spec(run);

@@ -79,3 +79,9 @@ create policy "students read own attempts"
 --     select r.scenario, a.step, count(*) filter (where not a.correct) misses
 --     from public.simulation_attempts a join public.simulation_runs r on r.id = a.run_id
 --     group by 1, 2 order by 3 desc;
+
+-- ── Added Dec 18 2026: save the student's builder setup with each run ──
+-- So leaving and coming back restores the case, pallet, trailer and payload
+-- they had in the builder for that scenario.
+alter table public.simulation_runs add column if not exists builder_state jsonb;
+alter table public.simulation_runs add column if not exists builder_saved_at timestamptz;

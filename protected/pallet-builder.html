@@ -609,6 +609,25 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
   <!-- Truck view stats bar — shown only when truck view is active -->
   <div id="trkBar" style="display:none;background:#252525;border:1px solid var(--bd);border-radius:4px;padding:6px 12px;margin-top:6px;">
     <div id="trkStats" style="font-size:12px;color:#aaaaaa;line-height:1.8;"></div>
+    <!-- Payload: max payload + pallets on this load -> load weight check -->
+    <div id="trkPayload" style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;border-top:1px solid var(--bd);margin-top:6px;padding-top:8px;">
+      <div style="display:flex;flex-direction:column;gap:2px;">
+        <span style="font-size:11px;color:var(--dm);letter-spacing:1px;">MAX PAYLOAD (<span id="trkPayU">lbs</span>)</span>
+        <input id="trkPayloadI" type="number" min="0" step="100" placeholder="e.g. 44000" style="width:110px;" oninput="trkSetPayload(this.value)"/>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px;">
+        <span style="font-size:11px;color:var(--dm);letter-spacing:1px;">PALLETS ON LOAD</span>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input id="trkOnLoadI" type="number" min="1" step="1" style="width:70px;" oninput="trkSetOnLoad(this.value)"/>
+          <span id="trkOnLoadMax" style="font-size:11px;color:var(--dm);"></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;">
+        <button onclick="trkFillToPayload()" title="Load as many pallets as the payload allows" style="background:#333333;color:#ccc;border:1px solid var(--bd);border-radius:3px;padding:4px 8px;font-size:11px;font-family:'Share Tech Mono',monospace;cursor:pointer;">FILL TO PAYLOAD</button>
+        <button onclick="trkSetOnLoad('')" title="Fill every floor position" style="background:#333333;color:#ccc;border:1px solid var(--bd);border-radius:3px;padding:4px 8px;font-size:11px;font-family:'Share Tech Mono',monospace;cursor:pointer;">FULL TRAILER</button>
+      </div>
+      <div id="trkPayloadOut" style="flex:1 1 260px;font-size:12px;color:#ccc;line-height:1.6;"></div>
+    </div>
   </div>
 
   <div id="layerEditorBar" style="display:none;background:#252525;border:1px solid var(--bd);border-radius:4px;padding:6px 10px;margin-top:6px;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -3794,7 +3813,7 @@ function buildReportData(){
   const trkCols=Math.floor(trkDims.W/trkPalW)||0;
   const trkRows=Math.floor(trkDims.L/trkPalL)||0;
   // Use actual count from last Generate Load (stores cols×rows×stacks)
-  const trkTotalPallets = trkLastResult.totalPallets || 0;
+  const trkTotalPallets = trkLastResult.totalPallets ? trkLoadedPallets() : 0;
   const trkTotalWeight = trkTotalPallets * totalPalletWeight;
 
   return {
@@ -5096,9 +5115,13 @@ function renderStats(){
   const trkLabel  = TRK.type==='custom'
     ?`Custom (${TRK.dims.L}"×${TRK.dims.W}"×${TRK.dims.H}")`
     :trkPreset?trkPreset.label:'—';
-  const palletsPerTruck = trkLastResult.totalPallets>0?String(trkLastResult.totalPallets):'—';
+  ST._grossPalletLb = totalCaseWeight>0 ? totalPalletWeight : 0;
+  const _loadedN = trkLoadedPallets();
+  const palletsPerTruck = trkLastResult.totalPallets>0
+    ?(_loadedN<trkLastResult.totalPallets?`${_loadedN} (of ${trkLastResult.totalPallets})`:String(_loadedN)):'—';
   const totalWtPallets  = trkLastResult.totalPallets>0
-    ?wtFmt(trkLastResult.totalPallets*totalPalletWeight):'—';
+    ?wtFmt(_loadedN*totalPalletWeight):'—';
+  setTimeout(()=>{ try{ trkPayloadUpdate(); }catch(e){} },0);
   const singlePalletWeight = totalCaseWeight>0?wtFmt(totalPalletWeight):'—';
 
 
@@ -5752,6 +5775,8 @@ let TRK = {
   type:'53reefer',  // selected preset key
   stacks:1,         // 1 | 2 | 3
   dims:{L:630,W:93,H:100},  // current trailer dims (inches)
+  payloadLb:'',     // max payload for the load, stored in lbs ('' = not set)
+  onLoad:null,      // pallets on this load (null = fill every position)
 };
 let palRotated_last = false;  // last trkGenerate pallet orientation (for export)
 let trkLastResult = {totalPallets:0, palCols:0, palRows:0}; // last trkGenerate output
@@ -5781,6 +5806,67 @@ function trkUpdateCustom(){
   TRK_PRESETS['custom'] = {label:'Custom', L, W, H};
   trkUpdateStackButtons();
   if(ST.stats){ trkGenerate(); }
+}
+
+// ── Payload: how heavy is this load, and how many pallets can it carry? ──
+function trkMaxPallets(){ return trkLastResult.totalPallets || 0; }
+function trkLoadedPallets(){
+  const max = trkMaxPallets();
+  if(TRK.onLoad==null || !(TRK.onLoad>0)) return max;
+  return Math.min(Math.floor(TRK.onLoad), max);
+}
+function trkSetPayload(v){
+  const n = parseFloat(v);
+  TRK.payloadLb = n>0 ? (ST.isMetric ? n/0.453592 : n) : '';
+  trkPayloadUpdate();
+}
+function trkSetOnLoad(v){
+  const n = parseInt(v,10);
+  TRK.onLoad = n>0 ? n : null;
+  const inp = document.getElementById('trkOnLoadI');
+  if(inp && v==='') inp.value = '';
+  if(ST.stats) trkGenerate(); else trkPayloadUpdate();
+}
+function trkFillToPayload(){
+  const gross = ST._grossPalletLb || 0;
+  if(!(TRK.payloadLb>0) || !(gross>0)){
+    if(typeof _showNotification==='function') _showNotification('Enter a max payload and build a pallet first.', true);
+    return;
+  }
+  const byWt = Math.floor(TRK.payloadLb / gross);
+  const n = Math.max(0, Math.min(byWt, trkMaxPallets()));
+  TRK.onLoad = n;
+  const inp = document.getElementById('trkOnLoadI'); if(inp) inp.value = n;
+  if(ST.stats) trkGenerate();
+}
+function trkPayloadUpdate(){
+  const out = document.getElementById('trkPayloadOut');
+  const uEl = document.getElementById('trkPayU'); if(uEl) uEl.textContent = wu();
+  const pIn = document.getElementById('trkPayloadI');
+  if(pIn && document.activeElement!==pIn) pIn.value = TRK.payloadLb>0 ? wt(TRK.payloadLb) : '';
+  const oIn = document.getElementById('trkOnLoadI');
+  const max = trkMaxPallets();
+  if(oIn){ oIn.max = max||''; oIn.placeholder = max ? String(max) : ''; if(document.activeElement!==oIn) oIn.value = TRK.onLoad>0 ? Math.min(TRK.onLoad,max||TRK.onLoad) : ''; }
+  const mEl = document.getElementById('trkOnLoadMax'); if(mEl) mEl.textContent = max ? 'of '+max+' positions' : '';
+  if(!out) return;
+  const gross = ST._grossPalletLb || 0;
+  if(!max || !(gross>0)){ out.innerHTML = '<span style="color:var(--dm)">Build a pallet with case weights to see load weight.</span>'; return; }
+  const n = trkLoadedPallets();
+  const loadLb = n * gross;
+  let html = `<b style="color:var(--go)">${n}</b> pallet${n===1?'':'s'} × ${wtFmt(gross)} = <b style="color:var(--go)">${wtFmt(loadLb)}</b>`;
+  if(TRK.payloadLb>0){
+    const pct = loadLb / TRK.payloadLb * 100;
+    const over = loadLb - TRK.payloadLb;
+    const byWt = Math.floor(TRK.payloadLb / gross);
+    const limit = byWt < max ? 'payload (weighs out)' : 'floor space (cubes out)';
+    const col = over>0 ? '#e85555' : pct>=90 ? '#2ecc71' : '#f5a623';
+    html += ` &nbsp;·&nbsp; <span style="color:${col}">${r2(pct)}% of payload${over>0?` — OVER by ${wtFmt(over)}`:''}</span>`;
+    html += `<div style="height:6px;background:#333;border-radius:3px;margin:4px 0;max-width:420px;overflow:hidden"><div style="height:100%;width:${Math.min(pct,100)}%;background:${col}"></div></div>`;
+    html += `Max by weight: <b>${byWt}</b> &nbsp;·&nbsp; Max by floor: <b>${max}</b> &nbsp;·&nbsp; Limited by <b>${limit}</b>`;
+  } else {
+    html += ' &nbsp;·&nbsp; <span style="color:var(--dm)">Enter a max payload to check it.</span>';
+  }
+  out.innerHTML = html;
 }
 
 function trkSetStack(n){
@@ -6102,6 +6188,15 @@ function trkGenerate(){
       const pw=palFloorL*scaleTop;
       const ph=palFloorW*scaleTop;
 
+      // Positions past "Pallets on load" are drawn empty
+      const _posNum = row*palCols+col+1;
+      const _posUsed = Math.ceil(trkLoadedPallets()/Math.max(1,nStacks));
+      if(TRK.onLoad>0 && _posNum>_posUsed){
+        ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='rgba(122,200,255,.45)'; ctx.lineWidth=1;
+        ctx.strokeRect(px+1.5,py+1.5,pw-3,ph-3); ctx.restore();
+        continue;
+      }
+
       // ── Pallet deck with wood-slat pattern ──
       // Background (dark wood)
       ctx.fillStyle='#7a5612'; ctx.fillRect(px+0.5,py+0.5,pw-1,ph-1);
@@ -6378,6 +6473,8 @@ function _buildKBM(){
       type:   TRK.type,
       dims:   {...TRK.dims},
       stacks: TRK.stacks,
+      payloadLb: TRK.payloadLb,
+      onLoad:    TRK.onLoad,
     },
   };
 }
@@ -6402,6 +6499,8 @@ function _restoreKBM(data){
     TRK.type   = data.truck.type   || '53reefer';
     TRK.dims   = {...(data.truck.dims || TRK_PRESETS['53reefer'])};
     TRK.stacks = data.truck.stacks || 1;
+    TRK.payloadLb = data.truck.payloadLb > 0 ? data.truck.payloadLb : '';
+    TRK.onLoad    = data.truck.onLoad > 0 ? data.truck.onLoad : null;
     const radio = document.querySelector(`input[name="trkType"][value="${TRK.type}"]`);
     if(radio) radio.checked = true;
     const custPanel = document.getElementById('trkCustomDims');
