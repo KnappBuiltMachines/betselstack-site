@@ -58,6 +58,8 @@ const nextConfig = {
     "/api/builder": ["./protected/**"],
     "/api/mobile": ["./protected/**"],
     "/api/engine": ["./protected/**"],
+    // Student Simulation grades answers with the same pattern engine.
+    "/api/simulation/**": ["./protected/pallet-engine.js"],
     // The Stack Report reads its Markdown posts at runtime (hourly refresh),
     // so the post files have to ship with those functions too.
     "/stack-report": ["./content/stack-report/**"],

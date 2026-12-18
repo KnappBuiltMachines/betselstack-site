@@ -1,0 +1,571 @@
+/*
+ * Betsel Stack - Student Simulation Mode (the panel inside the pallet builder)
+ *
+ * Loaded only for Student Edition accounts (and listed testers): /api/builder
+ * adds it to the builder page. Adds "Simulation Mode ON/OFF" to the Help menu
+ * and a story panel docked on the right of the builder.
+ *
+ * The panel never sees correct answers. It sends what the student typed to
+ * /api/simulation/answer and shows what comes back: right or wrong, points,
+ * a hint, and (after the step is done) why it matters. Every answer, grade
+ * and attempt is saved on the server, so nothing is lost between visits.
+ *
+ * Scenario text and grading live on the server (lib/simulation). This file
+ * only draws.
+ */
+(function () {
+  "use strict";
+  if (window.__bsSim) return;
+  window.__bsSim = true;
+
+  var PANEL_W = 400;
+  var LS_ON = "bsSimOn";
+  var LS_MIN = "bsSimMin";
+  var S = { on: false, min: false, view: "home", overview: null, run: null, busy: false, lastResult: null, err: "", draft: {} };
+
+  // ── tiny helpers ─────────────────────────────────────────────────────
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function rich(s) {
+    return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+  }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function fmt(v, d) {
+    var n = Number(v);
+    if (!isFinite(n)) return "";
+    return n.toFixed(d == null ? 2 : d).replace(/\.?0+$/, "");
+  }
+  function when(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  }
+  function api(path, body) {
+    var opt = { credentials: "same-origin", headers: { "Content-Type": "application/json" } };
+    if (body) { opt.method = "POST"; opt.body = JSON.stringify(body); }
+    return fetch(path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.error || "Something went wrong. Please try again.");
+        return j;
+      });
+    });
+  }
+
+  // ── styles ───────────────────────────────────────────────────────────
+  var css = [
+    "#bsSim{position:fixed;top:0;right:0;width:" + PANEL_W + "px;height:100vh;z-index:5100;background:#1d1f22;border-left:1px solid #484848;color:#f0f0f0;display:flex;flex-direction:column;font:14px/1.5 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;box-shadow:-8px 0 24px rgba(0,0,0,.35)}",
+    "#bsSim *{box-sizing:border-box}",
+    "#bsSim .h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #3a3a3a;background:#26282c;font-family:'Share Tech Mono',monospace;letter-spacing:1px;font-size:12px}",
+    "#bsSim .h .t{flex:1;color:#f5a623;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    "#bsSim .ib{background:none;border:1px solid #484848;color:#ccc;border-radius:4px;padding:2px 8px;cursor:pointer;font:12px 'Share Tech Mono',monospace}",
+    "#bsSim .ib:hover{border-color:#f5a623;color:#f5a623}",
+    "#bsSim .b{flex:1;overflow:auto;padding:14px 14px 28px}",
+    "#bsSim .lbl{font:11px 'Share Tech Mono',monospace;letter-spacing:1.5px;color:#aaa;text-transform:uppercase;margin:16px 0 6px}",
+    "#bsSim .card{background:#26282c;border:1px solid #3a3a3a;border-radius:8px;padding:12px;margin:10px 0}",
+    "#bsSim .dana{display:flex;gap:10px;align-items:flex-start}",
+    "#bsSim .dana .msg{flex:1;background:#2c2f34;border:1px solid #3d4148;border-radius:0 10px 10px 10px;padding:10px 12px}",
+    "#bsSim .dana .who{font:11px 'Share Tech Mono',monospace;color:#f5a623;letter-spacing:1px;margin-bottom:3px}",
+    "#bsSim .task{border-left:3px solid #f5a623;padding:8px 10px;background:#262a2f;border-radius:0 6px 6px 0;margin:12px 0}",
+    "#bsSim .btn{display:block;width:100%;background:#f5a623;color:#1a1a1a;border:none;border-radius:6px;padding:10px 12px;font:600 14px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;cursor:pointer;margin-top:10px}",
+    "#bsSim .btn:disabled{opacity:.5;cursor:default}",
+    "#bsSim .btn.g{background:none;border:1px solid #555;color:#ddd}",
+    "#bsSim .btn.g:hover{border-color:#f5a623;color:#f5a623}",
+    "#bsSim .row{display:flex;gap:8px}",
+    "#bsSim .f{margin:10px 0}",
+    "#bsSim .f>label,#bsSim .f>.fl{display:block;font-size:13px;color:#cfcfcf;margin-bottom:4px}",
+    "#bsSim input[type=number],#bsSim select,#bsSim textarea{width:100%;background:#15171a;border:1px solid #4a4d52;border-radius:5px;color:#f0f0f0;padding:7px 9px;font:14px -apple-system,'Segoe UI',Helvetica,Arial,sans-serif}",
+    "#bsSim input:focus,#bsSim select:focus,#bsSim textarea:focus{outline:none;border-color:#f5a623}",
+    "#bsSim textarea{min-height:58px;resize:vertical}",
+    "#bsSim .unit{position:relative}#bsSim .unit span{position:absolute;right:9px;top:8px;color:#888;font-size:13px;pointer-events:none}",
+    "#bsSim .f>label.opt,#bsSim .opt{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #3d4148;border-radius:5px;margin:4px 0;cursor:pointer;font-size:13px}",
+    "#bsSim .opt:hover{border-color:#777}#bsSim .opt input{accent-color:#f5a623}",
+    "#bsSim .fb{border-radius:6px;padding:10px 12px;margin:12px 0;font-size:14px}",
+    "#bsSim .fb.ok{background:rgba(94,201,122,.12);border:1px solid rgba(94,201,122,.5)}",
+    "#bsSim .fb.no{background:rgba(232,85,85,.10);border:1px solid rgba(232,85,85,.45)}",
+    "#bsSim .fb.rv{background:rgba(245,166,35,.10);border:1px solid rgba(245,166,35,.5)}",
+    "#bsSim .why{font-size:13px;color:#d7d7d7;margin-top:6px}",
+    "#bsSim .dots{display:flex;gap:4px;margin:2px 0 10px}",
+    "#bsSim .dots i{flex:1;height:5px;border-radius:3px;background:#3a3a3a}",
+    "#bsSim .dots i.ok{background:#5ec97a}#bsSim .dots i.rv{background:#c8831a}#bsSim .dots i.cur{background:#f5a623}",
+    "#bsSim .meta{display:flex;justify-content:space-between;font:12px 'Share Tech Mono',monospace;color:#aaa}",
+    "#bsSim table.spec{width:100%;border-collapse:collapse;font-size:13px}",
+    "#bsSim table.spec td{padding:4px 6px;border-bottom:1px solid #34373c;vertical-align:top}",
+    "#bsSim table.spec td:first-child{color:#aaa;width:44%}",
+    "#bsSim details>summary{cursor:pointer;color:#f5a623;font-size:13px;margin:6px 0}",
+    "#bsSim .vis{background:#16181b;border:1px solid #34373c;border-radius:8px;padding:6px;margin:10px 0}",
+    "#bsSim .vis svg{display:block;width:100%;height:auto}",
+    "#bsSim .sc{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid #3a3a3a;border-radius:8px;margin:8px 0;background:#26282c}",
+    "#bsSim .sc .n{font:20px 'Share Tech Mono',monospace;color:#f5a623;width:28px;text-align:center}",
+    "#bsSim .sc .x{flex:1}#bsSim .sc .x b{display:block}#bsSim .sc .x small{color:#aaa}",
+    "#bsSim .hist{width:100%;border-collapse:collapse;font-size:12px}",
+    "#bsSim .hist th{text-align:left;color:#aaa;font-weight:400;font-family:'Share Tech Mono',monospace;padding:4px;border-bottom:1px solid #3a3a3a}",
+    "#bsSim .hist td{padding:5px 4px;border-bottom:1px solid #2f3236}",
+    "#bsSim .pill{display:inline-block;font:11px 'Share Tech Mono',monospace;padding:1px 6px;border-radius:9px;border:1px solid #555;color:#bbb}",
+    "#bsSim .pill.ok{border-color:#5ec97a;color:#5ec97a}#bsSim .pill.ip{border-color:#f5a623;color:#f5a623}",
+    "#bsSim .err{color:#ff8a8a;font-size:13px;margin:8px 0}",
+    "#bsSim .steps li{margin:4px 0;font-size:13px}",
+    "#bsSimTab{position:fixed;right:0;top:120px;z-index:5100;background:#f5a623;color:#1a1a1a;border:none;border-radius:6px 0 0 6px;padding:10px 8px;cursor:pointer;font:600 12px 'Share Tech Mono',monospace;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:-4px 0 12px rgba(0,0,0,.4)}",
+    ".bsSimHi{position:fixed;z-index:5090;border:3px solid #f5a623;border-radius:6px;pointer-events:none;box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 18px #f5a623;animation:bsSimP 1s ease-in-out 3}",
+    "@keyframes bsSimP{50%{box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 4px #f5a623}}",
+  ].join("\n");
+  var st = document.createElement("style");
+  st.textContent = css;
+  document.head.appendChild(st);
+
+  // ── visuals (SVG) ───────────────────────────────────────────────────
+  var GOLD = "#f5a623", INK = "#16181b", LINE = "#5b6068", TXT = "#d9d9d9", GN = "#5ec97a", RD = "#e85555", WOOD = "#8a6a43", BOX = "#c9a36b";
+  function svg(w, h, inner) {
+    return '<svg viewBox="0 0 ' + w + " " + h + '" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">' + inner + "</svg>";
+  }
+  function t(x, y, s, o) {
+    o = o || {};
+    return '<text x="' + x + '" y="' + y + '" fill="' + (o.c || TXT) + '" font-size="' + (o.s || 11) + '" text-anchor="' + (o.a || "middle") + '"' + (o.b ? ' font-weight="700"' : "") + ">" + esc(s) + "</text>";
+  }
+  function jarGrid(x, y, cols, rows, d, layers) {
+    var out = "", pad = 4;
+    var w = cols * d + pad * 2, h = rows * d + pad * 2;
+    // a second layer shows as a box offset behind the first
+    if (layers > 1) out += '<rect x="' + (x + 5) + '" y="' + (y - 5) + '" width="' + w + '" height="' + h + '" rx="3" fill="' + BOX + '" fill-opacity=".10" stroke="' + BOX + '" stroke-dasharray="3 2"/>';
+    out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="3" fill="' + INK + '" stroke="' + BOX + '"/>' +
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="3" fill="' + BOX + '" fill-opacity=".18"/>';
+    for (var i = 0; i < cols; i++) for (var j = 0; j < rows; j++) {
+      out += '<circle cx="' + (x + pad + d / 2 + i * d) + '" cy="' + (y + pad + d / 2 + j * d) + '" r="' + (d / 2 - 1) + '" fill="#9fc7d9" fill-opacity=".55" stroke="#cfe6f0"/>';
+    }
+    return { svg: out, w: w, h: h };
+  }
+  function pallet(x, y, w, h) {
+    var out = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + WOOD + '" fill-opacity=".35" stroke="' + WOOD + '"/>';
+    for (var i = 0; i < 7; i++) {
+      var bx = x + (i * (w - 10)) / 6;
+      out += '<rect x="' + bx + '" y="' + y + '" width="10" height="' + h + '" fill="' + WOOD + '" fill-opacity=".55"/>';
+    }
+    return out;
+  }
+  function sideStack(x, yBase, w, layerH, n, opt) {
+    opt = opt || {};
+    var out = "";
+    for (var k = 0; k < n; k++) {
+      var y = yBase - (k + 1) * layerH;
+      var cols = opt.cols || 4, cw = w / cols;
+      var shift = opt.interlock && k % 2 ? cw / 2 : 0;
+      for (var c = 0; c < cols + (shift ? 1 : 0); c++) {
+        var cx = x - shift + c * cw, x0 = Math.max(x, cx), x1 = Math.min(x + w, cx + cw);
+        if (x1 - x0 < 2) continue;
+        out += '<rect x="' + x0 + '" y="' + y + '" width="' + (x1 - x0) + '" height="' + layerH + '" fill="' + BOX + '" fill-opacity=".35" stroke="' + BOX + '"/>';
+      }
+      if (opt.tie && (k + 1) % opt.tie === 0 && k < n - 1) out += '<line x1="' + (x - 3) + '" y1="' + y + '" x2="' + (x + w + 3) + '" y2="' + y + '" stroke="' + GOLD + '" stroke-width="2"/>';
+    }
+    return out;
+  }
+
+  var VIS = {
+    "jar-arrangements": function (p) {
+      var d = 12, top = 40, labelY = top + 6 * d + 26, out = "";
+      // [cols, rows, layers, label] centred in four equal columns
+      [[3, 4, 1, "3 × 4"], [2, 6, 1, "2 × 6"], [2, 3, 2, "2 × 3 × 2"], [1, 6, 2, "1 × 6 × 2"]].forEach(function (o, i) {
+        var cx = 40 + i * 80, w = o[0] * d + 8;
+        out += jarGrid(cx - w / 2, top, o[0], o[1], d, o[2]).svg + t(cx, labelY, o[3], { b: 1 });
+        out += t(cx, labelY + 14, o[2] > 1 ? "two layers" : "one layer", { c: "#999", s: 10 });
+      });
+      return svg(320, labelY + 24, t(160, 18, "Top view of 12 jars, " + fmt(p.jarDia) + " in diameter", { s: 12 }) + out);
+    },
+    partitions: function () {
+      var d = 22, x = 70, y = 26, g = jarGrid(x, y, 4, 3, d, 1), out = g.svg;
+      for (var i = 1; i < 4; i++) out += '<line x1="' + (x + 4 + i * d) + '" y1="' + (y + 2) + '" x2="' + (x + 4 + i * d) + '" y2="' + (y + g.h - 2) + '" stroke="' + GOLD + '" stroke-width="2"/>';
+      for (var j = 1; j < 3; j++) out += '<line x1="' + (x + 2) + '" y1="' + (y + 4 + j * d) + '" x2="' + (x + g.w - 2) + '" y2="' + (y + 4 + j * d) + '" stroke="' + GOLD + '" stroke-width="2"/>';
+      return svg(320, 130, t(160, 16, "Chipboard partitions keep glass off glass", { s: 12 }) + out +
+        t(x + g.w + 14, y + 30, "partition", { a: "start", c: GOLD }) + t(x + g.w + 14, y + 46, "walls", { a: "start", c: GOLD }) +
+        t(160, 122, "Partitions take space: the case gets bigger", { c: "#aaa" }));
+    },
+    "pallet-footprint": function (p, k) {
+      var s = 4.2, x = 58, y = 30, w = 48 * s, h = 40 * s;
+      var cb = k.caseBox;
+      var out = pallet(x, y, w, h) + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="none" stroke="' + GN + '" stroke-dasharray="5 4" stroke-width="2"/>';
+      if (cb) {
+        out += '<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="' + cb.L * s + '" height="' + cb.W * s + '" fill="' + BOX + '" fill-opacity=".5" stroke="' + BOX + '"/>';
+        out += t(x + 8 + (cb.L * s) / 2, y + 12 + (cb.W * s) / 2, "1 case", { c: "#111", s: 11, b: 1 });
+      }
+      out += t(x + w / 2, y + h + 16, "48 in") + t(x - 8, y + h / 2 + 4, "40 in", { a: "end" });
+      return svg(320, 250, t(160, 18, "Fill the deck. Nothing past the green line.", { s: 12 }) + out + t(160, 240, "How many cases fit per layer?", { c: GOLD, s: 12 }));
+    },
+    underhang: function (p) {
+      var x = 40, y = 34, w = 240, h = 150, ins = 22;
+      var out = pallet(x, y, w, h) +
+        '<rect x="' + (x + ins) + '" y="' + (y + ins) + '" width="' + (w - 2 * ins) + '" height="' + (h - 2 * ins) + '" fill="' + BOX + '" fill-opacity=".45" stroke="' + BOX + '"/>' +
+        '<line x1="' + x + '" y1="' + (y + h / 2) + '" x2="' + (x + ins) + '" y2="' + (y + h / 2) + '" stroke="' + GOLD + '" stroke-width="2"/>' +
+        '<line x1="' + (x + w / 2) + '" y1="' + y + '" x2="' + (x + w / 2) + '" y2="' + (y + ins) + '" stroke="' + GOLD + '" stroke-width="2"/>' +
+        t(x + w / 2, y + h / 2 + 4, "load (TIGHT)", { c: "#111", b: 1 });
+      return svg(320, 220, t(160, 18, "Underhang = pallet edge to load edge", { s: 12 }) + out +
+        t(160, 206, "DC limit: " + fmt(p.uhMax) + " in per side", { c: GOLD, s: 12, b: 1 }));
+    },
+    "stack-elevation": function (p, k) {
+      var x = 70, base = 200, w = 150, top = 40;
+      var scale = (base - top) / p.maxH;
+      var palH = 5.5 * scale, caseH = k.caseBox ? k.caseBox.H * scale : 18;
+      var out = '<rect x="' + x + '" y="' + (base - palH) + '" width="' + w + '" height="' + palH + '" fill="' + WOOD + '" fill-opacity=".6"/>';
+      out += sideStack(x, base - palH, w, caseH, 3, { cols: 4 });
+      out += t(x + w / 2, base - palH - 3 * caseH - 14, "?", { c: GOLD, s: 22, b: 1 });
+      out += '<line x1="40" y1="' + (base - p.maxH * scale) + '" x2="' + (x + w + 20) + '" y2="' + (base - p.maxH * scale) + '" stroke="' + RD + '" stroke-dasharray="6 4" stroke-width="2"/>';
+      out += t(42, base - p.maxH * scale - 6, "max " + p.maxH + " in", { a: "start", c: RD });
+      out += '<rect x="262" y="60" width="26" height="130" rx="4" fill="none" stroke="' + LINE + '"/>';
+      out += '<rect x="264" y="62" width="22" height="126" rx="3" fill="' + RD + '" fill-opacity=".25"/>';
+      out += t(275, 52, Number(p.maxWt).toLocaleString() + " lb", { s: 10 }) + t(275, 206, "weight", { s: 10, c: "#aaa" });
+      return svg(320, 220, t(160, 16, "Two limits. Which one stops you first?", { s: 12 }) + out);
+    },
+    "column-vs-interlock": function () {
+      var base = 170, out = "";
+      out += '<rect x="20" y="' + base + '" width="130" height="8" fill="' + WOOD + '" fill-opacity=".6"/>' + sideStack(20, base, 130, 18, 6, { cols: 4, tie: 3 });
+      out += '<rect x="170" y="' + base + '" width="130" height="8" fill="' + WOOD + '" fill-opacity=".6"/>' + sideStack(170, base, 130, 18, 6, { cols: 4, interlock: true });
+      out += t(85, 196, "Column stack", { b: 1 }) + t(85, 210, "corners line up", { c: "#aaa", s: 10 });
+      out += t(235, 196, "Interlock", { b: 1 }) + t(235, 210, "layers tie together", { c: "#aaa", s: 10 });
+      out += t(160, 52, "gold line = tie sheet", { c: GOLD, s: 10 });
+      return svg(320, 220, t(160, 18, "Side view: two ways to stack", { s: 12 }) + out);
+    },
+    truck: function (p, k, done) {
+      var n = 26, filled = done && k.pallets ? k.pallets : 0, out = "";
+      var x = 22, y = 40, cw = 20.5, ch = 46;
+      out += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="' + (13 * cw + 8) + '" height="' + (2 * ch + 8) + '" rx="4" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
+      for (var i = 0; i < n; i++) {
+        var c = Math.floor(i / 2), r = i % 2, on = i < filled;
+        out += '<rect x="' + (x + c * cw + 1) + '" y="' + (y + r * ch + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="2" fill="' + (on ? BOX : "none") + '" fill-opacity=".55" stroke="' + (on ? BOX : "#4a4d52") + '"' + (on ? "" : ' stroke-dasharray="3 3"') + "/>";
+      }
+      out += '<rect x="' + (x + 13 * cw + 6) + '" y="' + (y + 20) + '" width="18" height="' + (2 * ch - 40) + '" fill="' + LINE + '"/>';
+      var cap = filled ? filled + " pallets, " + (n - filled) + " empty positions" : "26 floor positions · payload " + Number(p.payload).toLocaleString() + " lb";
+      return svg(320, 170, t(160, 18, "53 ft trailer, top view", { s: 12 }) + out + t(160, 158, cap, { c: GOLD }));
+    },
+    "jar-change": function (p) {
+      var base = 170, s = 18, d = p.jarDia * s, h1 = p.jarH * s * 0.9, h2 = (p.jarH + p.curveDelta) * s * 0.9;
+      function jar(x, h, label, c) {
+        return '<rect x="' + x + '" y="' + (base - h) + '" width="' + d + '" height="' + h + '" rx="6" fill="#9fc7d9" fill-opacity=".35" stroke="' + c + '"/>' +
+          '<rect x="' + (x - 2) + '" y="' + (base - h - 8) + '" width="' + (d + 4) + '" height="10" rx="2" fill="' + c + '"/>' + t(x + d / 2, base + 16, label);
+      }
+      return svg(320, 200, t(160, 16, "New jar: +" + fmt(p.curveDelta) + " in taller", { s: 12 }) +
+        jar(80, h1, "current", "#cfe6f0") + jar(180, h2, "new supplier", GOLD) +
+        '<line x1="' + (80 + d + 6) + '" y1="' + (base - h1 - 8) + '" x2="' + (180 + d + 20) + '" y2="' + (base - h1 - 8) + '" stroke="' + RD + '" stroke-dasharray="4 3"/>');
+    },
+  };
+  function visual(key, p, k, done) {
+    try { return VIS[key] ? '<div class="vis">' + VIS[key](p, k || {}, done) + "</div>" : ""; } catch (e) { return ""; }
+  }
+  function ring(score, max) {
+    var pct = max ? score / max : 0, r = 46, c = 2 * Math.PI * r;
+    return '<div class="vis" style="text-align:center">' + svg(320, 142,
+      '<circle cx="160" cy="62" r="' + r + '" fill="none" stroke="#33363b" stroke-width="12"/>' +
+      '<circle cx="160" cy="62" r="' + r + '" fill="none" stroke="' + GOLD + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + c * pct + " " + c + '" transform="rotate(-90 160 62)"/>' +
+      t(160, 68, score + " / " + max, { s: 18, b: 1, c: "#fff" }) + t(160, 136, Math.round(pct * 100) + "%", { c: GOLD, s: 13 })) + "</div>";
+  }
+  var AVATAR = svg(40, 40, '<circle cx="20" cy="20" r="19" fill="#2c2f34" stroke="' + GOLD + '" stroke-width="2"/><circle cx="20" cy="15" r="6.5" fill="' + GOLD + '"/><path d="M8 33c2-7 7-10 12-10s10 3 12 10" fill="' + GOLD + '"/>');
+  function dana(text, name) {
+    return '<div class="dana"><div style="width:40px;flex:none">' + AVATAR + '</div><div class="msg"><div class="who">' + esc(name || "DANA REYES · SENIOR PACKAGING ENGINEER") + "</div>" + rich(text) + "</div></div>";
+  }
+
+  // ── highlight builder elements ("Show me where") ────────────────────
+  function highlight(sels) {
+    clearHi();
+    (sels || []).forEach(function (sel) {
+      var el = document.querySelector(sel);
+      if (!el) return;
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      var d = document.createElement("div");
+      d.className = "bsSimHi";
+      d.style.left = r.left - 4 + "px"; d.style.top = r.top - 4 + "px";
+      d.style.width = r.width + 8 + "px"; d.style.height = r.height + 8 + "px";
+      document.body.appendChild(d);
+    });
+    setTimeout(clearHi, 3200);
+  }
+  function clearHi() { Array.prototype.forEach.call(document.querySelectorAll(".bsSimHi"), function (n) { n.remove(); }); }
+
+  // ── layout: make room for the panel ─────────────────────────────────
+  function layout() {
+    var open = S.on && !S.min;
+    document.body.style.paddingRight = open ? PANEL_W + "px" : "";
+    try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+  }
+
+  // ── Help menu item ──────────────────────────────────────────────────
+  function addMenu() {
+    var help = document.getElementById("mnuHelp");
+    if (!help || document.getElementById("mnuSimState")) return;
+    var item = document.createElement("div");
+    item.className = "mnu-sub";
+    item.innerHTML = 'Simulation Mode <span id="mnuSimState">OFF</span>';
+    item.onclick = function () { if (typeof mnuClose === "function") mnuClose(); toggle(); };
+    var sep = help.querySelector(".mnu-sep");
+    help.insertBefore(item, sep || null);
+  }
+  function syncMenu() {
+    var s = document.getElementById("mnuSimState");
+    if (s) s.textContent = S.on ? "ON" : "OFF";
+  }
+
+  // ── panel shell ─────────────────────────────────────────────────────
+  var panel = null, tab = null;
+  function ensurePanel() {
+    if (panel) return;
+    panel = document.createElement("div");
+    panel.id = "bsSim";
+    panel.innerHTML = '<div class="h"><span class="t">SIMULATION</span><button class="ib" data-a="home" title="Scenarios and history">☰</button><button class="ib" data-a="min" title="Hide the panel (keeps your place)">—</button><button class="ib" data-a="off" title="Turn Simulation Mode off">✕</button></div><div class="b"></div>';
+    document.body.appendChild(panel);
+    panel.querySelector(".h").addEventListener("click", function (e) {
+      var a = e.target.getAttribute("data-a");
+      if (a === "home") goHome();
+      if (a === "min") minimize(true);
+      if (a === "off") toggle(false);
+    });
+    panel.addEventListener("click", onClick);
+    panel.addEventListener("input", onInput);
+    panel.addEventListener("change", onInput);
+    tab = document.createElement("button");
+    tab.id = "bsSimTab";
+    tab.textContent = "SIMULATION";
+    tab.title = "Show the simulation panel";
+    tab.onclick = function () { minimize(false); };
+    document.body.appendChild(tab);
+  }
+  function show() {
+    ensurePanel();
+    panel.style.display = S.on && !S.min ? "flex" : "none";
+    tab.style.display = S.on && S.min ? "block" : "none";
+    layout();
+  }
+  function minimize(v) { S.min = v; lsSet(LS_MIN, v ? "1" : "0"); show(); }
+  function toggle(force) {
+    S.on = typeof force === "boolean" ? force : !S.on;
+    lsSet(LS_ON, S.on ? "1" : "0");
+    if (S.on) { S.min = false; lsSet(LS_MIN, "0"); }
+    syncMenu(); show();
+    if (S.on && !S.overview) load();
+    if (!S.on && typeof _showNotification === "function") _showNotification("Simulation Mode off. Your progress is saved — turn it back on from Help → Simulation Mode.", false);
+  }
+  function body() { return panel.querySelector(".b"); }
+  function title(s) { panel.querySelector(".h .t").textContent = s; }
+
+  // ── data ────────────────────────────────────────────────────────────
+  function load() {
+    S.err = ""; renderLoading();
+    api("/api/simulation").then(function (o) {
+      S.overview = o;
+      if (o.activeRunId) return openRun(o.activeRunId);
+      S.view = "home"; render();
+    }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
+  }
+  function openRun(id) {
+    renderLoading();
+    return api("/api/simulation/run?id=" + encodeURIComponent(id)).then(function (j) {
+      S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+    }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
+  }
+  function goHome() {
+    S.view = "home"; S.err = "";
+    renderLoading();
+    api("/api/simulation").then(function (o) { S.overview = o; render(); }).catch(function (e) { S.err = e.message; render(); });
+  }
+  function start(id) {
+    if (S.run && S.run.status === "in_progress" && S.run.scenario.id !== id) {
+      if (!confirm("Start a new scenario? Your unfinished run will be saved in your history as not finished.")) return;
+    }
+    renderLoading();
+    api("/api/simulation/start", { scenario: id }).then(function (j) {
+      S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+    }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
+  }
+  function submit() {
+    if (S.busy || !S.run || !S.run.step) return;
+    S.busy = true; S.err = ""; render();
+    api("/api/simulation/answer", { runId: S.run.id, step: S.run.step.number, answer: S.draft }).then(function (j) {
+      S.busy = false;
+      S.lastResult = j.result;
+      S.lastStep = S.run.step;
+      if (j.result.advanced) { S.pending = j.run; S.view = "result"; }
+      else { S.run = j.run || S.run; }
+      render();
+    }).catch(function (e) { S.busy = false; S.err = e.message; render(); });
+  }
+
+  // ── events ──────────────────────────────────────────────────────────
+  function onClick(e) {
+    var b = e.target.closest("[data-do]");
+    if (!b) return;
+    var d = b.getAttribute("data-do"), v = b.getAttribute("data-v");
+    if (d === "start") start(v);
+    if (d === "resume") openRun(v);
+    if (d === "submit") submit();
+    if (d === "next") { S.run = S.pending || S.run; S.pending = null; S.lastResult = null; S.draft = {}; S.view = "run"; render(); body().scrollTop = 0; }
+    if (d === "hi") highlight((S.run && S.run.step && S.run.step.highlight) || []);
+    if (d === "home") goHome();
+    if (d === "review") { S.view = "run"; render(); }
+  }
+  function onInput(e) {
+    var el = e.target, k = el.getAttribute("data-k");
+    if (!k) return;
+    if (el.type === "checkbox") {
+      var arr = Array.isArray(S.draft[k]) ? S.draft[k].slice() : [];
+      var i = arr.indexOf(el.value);
+      if (el.checked && i < 0) arr.push(el.value);
+      if (!el.checked && i >= 0) arr.splice(i, 1);
+      S.draft[k] = arr;
+    } else S.draft[k] = el.value;
+    if (e.type === "change" && (el.type === "radio" || el.type === "checkbox" || el.tagName === "SELECT")) render(true);
+  }
+
+  // ── rendering ───────────────────────────────────────────────────────
+  function renderLoading() { ensurePanel(); body().innerHTML = '<p style="color:#aaa">Loading…</p>'; }
+  function render(keepScroll) {
+    if (!panel) return;
+    var sc = body().scrollTop;
+    var html = S.view === "run" ? viewRun() : S.view === "result" ? viewResult() : viewHome();
+    body().innerHTML = html;
+    if (keepScroll) body().scrollTop = sc;
+  }
+
+  function viewHome() {
+    title("SIMULATION · SCENARIOS");
+    var o = S.overview || { scenarios: [], runs: [] };
+    var h = dana("You're the new packaging engineer at **Harborline Co-Packing**. I'm Dana. I'll hand you real jobs, check your work, and tell you how you did. Every job has its own numbers, so nobody's answers match yours. Your progress saves as you go.");
+    if (S.err) h += '<div class="err">' + esc(S.err) + "</div>";
+    var active = (o.runs || []).find(function (r) { return r.status === "in_progress"; });
+    if (active) {
+      h += '<div class="card"><b>Pick up where you left off</b><div style="color:#aaa;font-size:13px">' + esc(active.title) + " · attempt " + active.attempt + " · step " + active.step + "</div>" +
+        '<button class="btn" data-do="resume" data-v="' + esc(active.id) + '">Resume</button></div>';
+    }
+    h += '<div class="lbl">Scenarios</div>';
+    (o.scenarios || []).forEach(function (s) {
+      h += '<div class="sc"><div class="n">' + s.number + '</div><div class="x"><b>' + esc(s.title) + "</b><small>" + esc(s.level) + " · " + s.steps + " steps · about " + s.minutes + " min</small>" +
+        '<div style="font-size:13px;margin-top:4px">' + esc(s.summary) + "</div>" +
+        '<small>' + (s.attempts ? "Attempts: " + s.attempts + (s.best != null ? " · best " + s.best + "/" + s.maxScore : "") : "Not started") + "</small></div></div>" +
+        '<button class="btn' + (s.attempts ? " g" : "") + '" style="margin-top:-2px" data-do="start" data-v="' + esc(s.id) + '">' + (s.attempts ? "Start again with new numbers" : "Start") + "</button>";
+    });
+    h += '<div class="card" style="color:#aaa;font-size:13px">More scenarios are on the way: export pallets, club stores, produce, double-stacking and damage claims.</div>';
+    if ((o.runs || []).length) {
+      h += '<div class="lbl">Your history</div><table class="hist"><tr><th>Scenario</th><th>Date</th><th>Score</th><th></th></tr>';
+      o.runs.forEach(function (r) {
+        var pill = r.status === "completed" ? '<span class="pill ok">done</span>' : r.status === "in_progress" ? '<span class="pill ip">in progress</span>' : '<span class="pill">not finished</span>';
+        h += "<tr><td>" + esc(r.title) + ' <span style="color:#888">#' + r.attempt + "</span></td><td>" + when(r.startedAt) + "</td><td>" + r.score + "/" + r.maxScore + '</td><td><a href="#" data-do="resume" data-v="' + esc(r.id) + '" style="color:#f5a623">' + (r.status === "in_progress" ? "resume" : "view") + "</a> " + pill + "</td></tr>";
+      });
+      h += "</table>";
+    }
+    return h;
+  }
+
+  function dots(run) {
+    return '<div class="dots">' + run.history.map(function (s) {
+      var c = s.finished ? (s.revealed ? "rv" : "ok") : s.number === run.currentStep ? "cur" : "";
+      return '<i class="' + c + '" title="Step ' + s.number + ": " + esc(s.title) + '"></i>';
+    }).join("") + "</div>";
+  }
+  function spec(run) {
+    return '<details><summary>Spec sheet</summary><table class="spec">' + run.spec.map(function (r) { return "<tr><td>" + esc(r[0]) + "</td><td>" + esc(r[1]) + "</td></tr>"; }).join("") + "</table></details>";
+  }
+  function shown(inp) {
+    if (!inp.showIf) return true;
+    return Object.keys(inp.showIf).every(function (k) {
+      var want = inp.showIf[k], have = S.draft[k];
+      return Array.isArray(have) ? have.indexOf(want) >= 0 : have === want;
+    });
+  }
+  function field(inp) {
+    if (!shown(inp)) return "";
+    var k = inp.key, v = S.draft[k], h = '<div class="f">';
+    if (inp.type === "number") {
+      h += '<label>' + esc(inp.label) + '</label><div class="unit"><input type="number" inputmode="decimal" data-k="' + k + '" step="' + (inp.step || "any") + '" value="' + esc(v == null ? "" : v) + '"/>' + (inp.unit ? "<span>" + esc(inp.unit) + "</span>" : "") + "</div>";
+    } else if (inp.type === "select") {
+      h += '<label>' + esc(inp.label) + '</label><select data-k="' + k + '"><option value="">Choose…</option>' + inp.options.map(function (o) { return '<option value="' + esc(o.value) + '"' + (v === o.value ? " selected" : "") + ">" + esc(o.label) + "</option>"; }).join("") + "</select>";
+    } else if (inp.type === "radio" || inp.type === "checks") {
+      var multi = inp.type === "checks", arr = Array.isArray(v) ? v : [];
+      h += '<div class="fl">' + esc(inp.label) + "</div>" + inp.options.map(function (o) {
+        var on = multi ? arr.indexOf(o.value) >= 0 : v === o.value;
+        return '<label class="opt"><input type="' + (multi ? "checkbox" : "radio") + '" name="bs_' + k + '" data-k="' + k + '" value="' + esc(o.value) + '"' + (on ? " checked" : "") + "/>" + esc(o.label) + "</label>";
+      }).join("");
+    } else if (inp.type === "text") {
+      h += '<label>' + esc(inp.label) + '</label><textarea data-k="' + k + '" maxlength="600">' + esc(v || "") + "</textarea>";
+    }
+    return h + "</div>";
+  }
+  function prefill(run) {
+    // Keep what the student typed last time on this step (after a miss or a reload).
+    if (Object.keys(S.draft).length) return;
+    var h = run.history[run.currentStep - 1];
+    if (h && h.lastAnswer) S.draft = JSON.parse(JSON.stringify(h.lastAnswer));
+  }
+
+  function viewRun() {
+    var run = S.run;
+    if (!run) return viewHome();
+    title(run.scenario.title.toUpperCase());
+    var h = '<div class="meta"><span>ATTEMPT ' + run.attempt + "</span><span>SCORE " + run.score + " / " + run.maxScore + "</span></div>" + dots(run);
+    if (run.status === "completed") return h + viewDone(run);
+    if (run.status === "abandoned") {
+      return h + '<div class="card">This run wasn\'t finished. It stays in your history.</div>' + reviewList(run) +
+        '<button class="btn" data-do="start" data-v="' + esc(run.scenario.id) + '">Start again with new numbers</button><button class="btn g" data-do="home">Back to scenarios</button>';
+    }
+    prefill(run);
+    var s = run.step;
+    if (s.number === 1 && run.history[0].tries === 0) h += dana(run.opening);
+    h += spec(run);
+    h += '<div class="lbl">Step ' + s.number + " of " + run.scenario.steps + " · " + esc(s.title) + "</div>";
+    h += dana(s.story);
+    h += visual(s.visual, run.params, run.known, false);
+    h += '<div class="task">' + rich(s.task) + "</div>";
+    if (s.highlight && s.highlight.length) h += '<button class="btn g" data-do="hi">Show me where in the builder</button>';
+    if (S.lastResult && !S.lastResult.correct && !S.lastResult.advanced) {
+      h += '<div class="fb no"><b>Not quite.</b> ' + rich(S.lastResult.feedback) + '<div class="why">' + S.lastResult.triesLeft + " " + (S.lastResult.triesLeft === 1 ? "try" : "tries") + " left on this step.</div></div>";
+    }
+    h += s.inputs.map(field).join("");
+    if (S.err) h += '<div class="err">' + esc(S.err) + "</div>";
+    h += '<button class="btn" data-do="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : "Check my answer") + "</button>";
+    h += '<div style="color:#888;font-size:12px;margin-top:8px">Points this step: 10 on the first try, 7 on the second, 4 on the third.</div>';
+    if (run.currentStep > 1) h += '<div class="lbl">Earlier steps</div>' + reviewList(run);
+    return h;
+  }
+
+  function viewResult() {
+    var r = S.lastResult, s = S.lastStep, next = S.pending;
+    var h = '<div class="lbl">Step ' + s.number + " · " + esc(s.title) + "</div>";
+    if (r.correct) h += '<div class="fb ok"><b>' + esc(r.feedback) + "</b> +" + r.points + " points</div>";
+    else h += '<div class="fb rv"><b>' + esc(r.feedback) + "</b><div class=\"why\">" + rich(r.reveal || "") + "</div></div>";
+    if (r.why) h += dana(r.why);
+    if (next && next.status === "completed") h += '<button class="btn" data-do="next">See how you did</button>';
+    else h += '<button class="btn" data-do="next">Next step</button>';
+    return h;
+  }
+
+  function reviewList(run) {
+    return '<ol class="steps" style="padding-left:18px">' + run.history.filter(function (s) { return s.finished; }).map(function (s) {
+      return "<li><b>" + esc(s.title) + "</b> · " + s.points + " pts" + (s.revealed ? ' · <span style="color:#c8831a">answer shown</span>' : s.tries > 1 ? " · " + s.tries + " tries" : "") +
+        (s.reveal ? '<div class="why">' + rich(s.reveal) + "</div>" : "") + "</li>";
+    }).join("") + "</ol>";
+  }
+
+  function viewDone(run) {
+    var h = ring(run.score, run.maxScore);
+    h += dana(run.closing || "");
+    h += visual("truck", run.params, run.known, true);
+    h += '<div class="lbl">Step by step</div><table class="hist"><tr><th>Step</th><th>Tries</th><th>Points</th></tr>' + run.history.map(function (s) {
+      return "<tr><td>" + s.number + ". " + esc(s.title) + "</td><td>" + s.tries + (s.revealed ? " (shown)" : "") + "</td><td>" + s.points + "</td></tr>";
+    }).join("") + "</table>";
+    if (run.history.some(function (s) { return s.reveal; })) {
+      h += '<div class="lbl">Answers you were shown</div><ol class="steps" style="padding-left:18px">' + run.history.filter(function (s) { return s.reveal; }).map(function (s) {
+        return "<li><b>" + esc(s.title) + '</b><div class="why">' + rich(s.reveal) + "</div></li>";
+      }).join("") + "</ol>";
+    }
+    h += '<button class="btn" data-do="start" data-v="' + esc(run.scenario.id) + '">Try again with new numbers</button><button class="btn g" data-do="home">Back to scenarios</button>';
+    return h;
+  }
+
+  // ── boot ────────────────────────────────────────────────────────────
+  function boot() {
+    addMenu();
+    S.on = lsGet(LS_ON) === "1";
+    S.min = lsGet(LS_MIN) === "1";
+    syncMenu();
+    if (S.on) { show(); load(); }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();

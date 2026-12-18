@@ -3,6 +3,7 @@ import { readFile } from "fs/promises";
 import path from "path";
 import { createClient } from "@/lib/supabase/server";
 import { getAccess } from "@/lib/subscription";
+import { canSimulate } from "@/lib/simulation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,6 +25,12 @@ export async function GET() {
   // Injected right after jsPDF loads (its <script> tag is in <head>).
   if (access.reason === "student") {
     html = html.replace("</head>", '<script src="/student-edition.js"></script>\n</head>');
+  }
+
+  // Student Simulation Mode (Help menu → Simulation Mode). Student Edition
+  // accounts, plus testers listed in SIMULATION_TESTERS.
+  if (canSimulate(access, user.email)) {
+    html = html.replace("</body>", '<script src="/student-simulation.js" defer></script>\n</body>');
   }
 
   return new NextResponse(html, {
