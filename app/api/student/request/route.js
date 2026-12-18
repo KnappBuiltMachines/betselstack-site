@@ -12,6 +12,7 @@ import {
   STUDENT_LINK_HOURS,
   STUDENT_RENEW_DAYS_BEFORE,
 } from "@/lib/student";
+import { getStudentDetails } from "@/lib/student-details";
 import { sendStudentVerifyEmail, firstNameOf } from "@/lib/email";
 
 export const runtime = "nodejs";
@@ -42,6 +43,18 @@ export async function POST() {
 
   // Already verified with plenty of time left: nothing to send yet.
   const rec = await getStudentRecord(user.id, email);
+
+  // First-time students add an after-graduation email and graduation date
+  // before we send the school confirmation link (see /account).
+  if (!rec) {
+    const details = await getStudentDetails(user.id);
+    if (!details?.personalEmail || !details?.gradMonth) {
+      return NextResponse.json(
+        { error: "Add your personal email and graduation date first.", code: "details_required" },
+        { status: 400 }
+      );
+    }
+  }
   if (rec?.active && rec.daysLeft > STUDENT_RENEW_DAYS_BEFORE * 2) {
     return NextResponse.json({ error: "Your Student Edition is already active." }, { status: 400 });
   }

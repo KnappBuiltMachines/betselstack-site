@@ -5,7 +5,9 @@ import { getAccess, getActiveSubscription } from "@/lib/subscription";
 import BillingButtons from "@/components/BillingButtons";
 import TeamMembers from "@/components/TeamMembers";
 import StudentVerifyButton from "@/components/StudentVerifyButton";
+import StudentDetailsForm from "@/components/StudentDetailsForm";
 import { isAcademicEmail, getStudentRecord, STUDENT_RENEW_DAYS_BEFORE } from "@/lib/student";
+import { getStudentDetails, gradYearOptions } from "@/lib/student-details";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -65,13 +67,75 @@ const STUDENT_NOTICES = {
   invalid: { ok: false, text: "That confirmation link isn't valid. Send yourself a new one below." },
   email_changed: { ok: false, text: "Your account email changed after that link was sent, so it can't be used." },
   store_failed: { ok: false, text: "Something went wrong confirming your email. Please try the link again." },
+  personal_verified: { ok: true, text: "Personal email confirmed. We\u2019ll be able to reach you after graduation." },
+  personal_expired: { ok: false, text: "That personal-email link has expired. Save your details again below for a new one." },
+  personal_used: { ok: false, text: "That personal-email link was already used. Save your details again below if you still need one." },
+  personal_invalid: { ok: false, text: "That personal-email link isn't valid. Save your details again below for a new one." },
+  personal_email_changed: { ok: false, text: "Your personal email was changed after that link was sent, so it can't be used." },
+  personal_store_failed: { ok: false, text: "Something went wrong confirming your personal email. Please try the link again." },
 };
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** "May 2027" from "2027-05-01". */
+function gradLabel(gradMonth) {
+  if (!gradMonth) return null;
+  const [y, m] = String(gradMonth).split("-");
+  return `${MONTH_NAMES[Number(m) - 1] || ""} ${y}`.trim();
+}
+
+/**
+ * Personal email + graduation date for students who are already set up.
+ * Shows what's on file with an edit form, or asks for it if it's missing.
+ */
+function StudentDetailsPanel({ details, years }) {
+  const has = details?.personalEmail && details?.gradMonth;
+  if (!has) {
+    return (
+      <div className="plan-option" style={{ marginTop: 16 }}>
+        <p style={{ margin: "0 0 6px", fontWeight: 600 }}>Keep your account after graduation</p>
+        <p className="plan-option__note" style={{ margin: 0 }}>
+          Add a personal email and your expected graduation date. School mailboxes usually
+          close after graduation, and this is how we keep your account and work reachable.
+        </p>
+        <StudentDetailsForm mode="edit" years={years} />
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 16 }}>
+      <p style={{ color: "var(--muted)", margin: "0 0 6px" }}>
+        Personal email: <strong>{details.personalEmail}</strong>{" "}
+        {details.personalVerified ? (
+          <span style={amber}>(confirmed)</span>
+        ) : (
+          <span style={{ color: "#ff8a8a" }}>(not confirmed yet &mdash; check that inbox)</span>
+        )}
+      </p>
+      <p style={{ color: "var(--muted)", margin: "0 0 6px" }}>
+        Expected graduation: <strong>{gradLabel(details.gradMonth)}</strong>
+      </p>
+      <details>
+        <summary style={{ cursor: "pointer", color: "var(--amber)", fontSize: 14 }}>
+          {details.personalVerified ? "Change these details" : "Change details or resend the link"}
+        </summary>
+        <StudentDetailsForm
+          mode="edit"
+          years={years}
+          initialEmail={details.personalEmail}
+          initialGradMonth={details.gradMonth}
+        />
+      </details>
+    </div>
+  );
+}
 
 /**
  * Student Edition offer, shown to people with a school email address who
  * don't have a paid plan and aren't verified (or whose year has run out).
  */
-function StudentOffer({ lapsed }) {
+function StudentOffer({ lapsed, details, years }) {
+  const needsDetails = !lapsed && !(details?.personalEmail && details?.gradMonth);
   return (
     <div className="plan-option plan-option--feature" style={{ marginTop: 16 }}>
       <span className="price-badge" style={{ marginBottom: 12 }}>
@@ -85,7 +149,11 @@ function StudentOffer({ lapsed }) {
           ? "Your Student Edition year has ended. Confirm your school email again for another free year."
           : "Confirm your school email and get a full year free, renewable while you're at school. For coursework, research and teaching. PDF reports are marked Student Edition \u2013 Not for Commercial Use."}
       </p>
-      <StudentVerifyButton />
+      {needsDetails ? (
+        <StudentDetailsForm mode="gate" years={years} />
+      ) : (
+        <StudentVerifyButton />
+      )}
     </div>
   );
 }
@@ -111,6 +179,8 @@ export default async function AccountPage({ searchParams }) {
   const academic = isAcademicEmail(user.email);
   const studentRec = academic && !sub && access.reason !== "team" ? await getStudentRecord(user.id, user.email) : null;
   const showStudentOffer = academic && !sub && access.reason !== "team" && access.reason !== "student";
+  const studentDetails = academic && !sub && access.reason !== "team" ? await getStudentDetails(user.id) : null;
+  const years = gradYearOptions();
 
   return (
     <section className="auth-wrap">
@@ -199,6 +269,7 @@ export default async function AccountPage({ searchParams }) {
               Betsel Stack for paid work?{" "}
               <Link href="/subscribe" style={amber}>Subscribe</Link>.
             </p>
+            <StudentDetailsPanel details={studentDetails} years={years} />
             {access.studentDaysLeft <= STUDENT_RENEW_DAYS_BEFORE * 2 && (
               <div style={{ marginTop: 14 }}>
                 <StudentVerifyButton label="Renew now — email me a link" variant="ghost" />
@@ -207,7 +278,7 @@ export default async function AccountPage({ searchParams }) {
           </div>
         ) : access.reason === "trial" ? (
           <div>
-            {showStudentOffer && <StudentOffer lapsed={!!studentRec} />}
+            {showStudentOffer && <StudentOffer lapsed={!!studentRec} details={studentDetails} years={years} />}
             <div style={{ marginTop: showStudentOffer ? 22 : 0 }}>
             <p>Status: <strong style={amber}>Free trial</strong></p>
             <p>
@@ -235,7 +306,7 @@ export default async function AccountPage({ searchParams }) {
             <p style={{ color: "var(--muted)" }}>
               Pick a plan to unlock the Pallet Pattern Creator.
             </p>
-            {showStudentOffer && <StudentOffer lapsed={!!studentRec} />}
+            {showStudentOffer && <StudentOffer lapsed={!!studentRec} details={studentDetails} years={years} />}
             <PlanPicker />
           </div>
         )}

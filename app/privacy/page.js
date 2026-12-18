@@ -58,7 +58,7 @@ export default function PrivacyPage() {
       `}</style>
 
       <h1>Privacy Policy</h1>
-      <p className="bsp-updated">Effective date: July 2, 2026</p>
+      <p className="bsp-updated">Effective date: December 18, 2026</p>
 
       <p>
         Betsel Stack ("we," "us," or "our") provides pallet pattern creation
@@ -77,6 +77,16 @@ export default function PrivacyPage() {
           <strong>Account information.</strong> When you create an account, we
           collect your email address and authentication credentials so you can
           sign in securely.
+        </li>
+        <li>
+          <strong>Student Edition information.</strong> If you use the free
+          Student Edition, we also collect your school&rsquo;s email domain, a
+          personal email address you choose, and your expected graduation
+          month, so we can keep your account reachable after your school
+          email stops working and tell you about graduate pricing. We use
+          your personal email only for messages about your Betsel Stack
+          account, and you can change it from your account page or ask us to
+          remove it.
         </li>
         <li>
           <strong>Billing information.</strong> Payments are processed by
