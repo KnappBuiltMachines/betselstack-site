@@ -1,0 +1,503 @@
+// lib/simulation/scenarios/salsa-launch.js
+// Scenario 1: The Salsa Launch. Glass jars to a grocery distribution center.
+// Script: "Betsel Stack student simulation: scenario scripts 1-3" doc.
+//
+// generate(rng)  -> params: the numbers the student sees (stored on the run)
+// solve(params)  -> the correct answers (never stored, never sent to the browser)
+// steps[]        -> what the student is asked, and how each answer is graded
+//
+// Text uses **bold** only. {placeholders} are not used: text is built with
+// template strings from params, never from the solution, so prompts can't
+// leak answers.
+import { generateCases } from "@/lib/case-size/calc";
+import { RULES } from "@/lib/simulation/rules";
+import { palletPatterns } from "@/lib/simulation/engine";
+
+// The builder's Case Size Calculator shows C-flute as 0.16 in (5/32 rounded to
+// two places) and calculates with that shown value, so the simulation does too.
+// Otherwise a student's numbers could differ from ours by a few hundredths.
+const T_CFLUTE = 0.16;
+const COUNT = 12;
+const PAL = RULES.pallet;
+
+const near = (a, b, tol) => Number.isFinite(a) && Math.abs(a - b) <= tol + 1e-9;
+const num = (v) => (v === "" || v === null || v === undefined ? NaN : Number(v));
+const fmt = (v, d = 2) => Number(v).toFixed(d).replace(/\.?0+$/, "");
+const lb = (v) => Math.round(v).toLocaleString("en-US");
+
+const ARRANGEMENTS = [
+  { value: "3x4", label: "3 × 4, one layer", a: 3, b: 4, nz: 1 },
+  { value: "2x6", label: "2 × 6, one layer", a: 2, b: 6, nz: 1 },
+  { value: "1x12", label: "1 × 12, one layer", a: 1, b: 12, nz: 1 },
+  { value: "2x3x2", label: "2 × 3, two layers", a: 2, b: 3, nz: 2 },
+  { value: "1x6x2", label: "1 × 6, two layers", a: 1, b: 6, nz: 2 },
+];
+
+function caseFor(p, arrValue, clr, jarH = p.jarH) {
+  const arr = ARRANGEMENTS.find((x) => x.value === arrValue);
+  const list = generateCases({
+    pkgType: "cylinder",
+    uL: p.jarDia,
+    uW: p.jarDia,
+    uH: jarH,
+    count: COUNT,
+    maxLayers: 2,
+    style: "RSC",
+    t: T_CFLUTE,
+    clr,
+    unitWtLbs: p.jarWt,
+  });
+  const hit = list.find(
+    (c) => c.nz === arr.nz && ((c.a === arr.a && c.b === arr.b) || (c.a === arr.b && c.b === arr.a))
+  );
+  if (!hit) return null;
+  return {
+    L: Math.max(hit.odL, hit.odW),
+    W: Math.min(hit.odL, hit.odW),
+    H: hit.odH,
+    wt: hit.caseWt,
+  };
+}
+
+/** Footprint math shared by the main solve and the curveball. */
+function palletFor(p, box) {
+  const pats = palletPatterns({ caseL: box.L, caseW: box.W, palL: PAL.L, palW: PAL.W, overhang: 0 });
+  if (!pats.length) return null;
+  const maxTi = Math.max(...pats.map((x) => x.ti));
+  const okHang = (u) => u.w <= p.uhMax + 1e-6 && u.l <= p.uhMax + 1e-6 && u.w >= -1e-6 && u.l >= -1e-6;
+  // The DC wants a tight load (no gaps between cases), so underhang is read
+  // in the builder's TIGHT layout.
+  const compliant = pats.filter((x) => okHang(x.uh.tight));
+  const finalTi = compliant.length ? Math.max(...compliant.map((x) => x.ti)) : 0;
+  const topCands = pats
+    .filter((x) => x.ti === maxTi)
+    .map((x) => x.uh.tight)
+    .map((u) => ({ w: u.w, l: u.l, ok: okHang(u) }));
+  return { maxTi, finalTi, topCands };
+}
+
+function stackFor(p, box, ti) {
+  const layersH = Math.floor((p.maxH - PAL.H + 1e-9) / box.H);
+  const layersW = Math.floor((p.maxWt - PAL.wt + 1e-9) / (ti * box.wt));
+  const layers = Math.min(layersH, layersW);
+  const total = ti * layers;
+  const gross = total * box.wt + PAL.wt;
+  const limit = layersW < layersH ? "weight" : "height";
+  return { layersH, layersW, layers, total, gross, limit, loadH: PAL.H + layers * box.H };
+}
+
+export function solve(p) {
+  const plain = caseFor(p, "3x4", RULES.defaultClearanceIn);
+  const partBox = caseFor(p, "3x4", RULES.partitionClearanceIn);
+  if (!plain || !partBox) return null;
+  const box = { ...partBox, wt: partBox.wt + RULES.partitionWeightLb };
+
+  const fp = palletFor(p, box);
+  if (!fp || !fp.finalTi) return null;
+  const st = stackFor(p, box, fp.finalTi);
+  const pallets = Math.min(RULES.truckFloorPositions, Math.floor(p.payload / st.gross));
+  const truckLimit = Math.floor(p.payload / st.gross) < RULES.truckFloorPositions ? "weight" : "floor";
+
+  const newPart = caseFor(p, "3x4", RULES.partitionClearanceIn, p.jarH + p.curveDelta);
+  const newBox = { ...newPart, wt: newPart.wt + RULES.partitionWeightLb };
+  const st2 = stackFor(p, newBox, fp.finalTi);
+
+  return { plain, box, fp, st, pallets, truckLimit, newBox, st2 };
+}
+
+/** Is this set of numbers a good problem? (See "Keep a set only if" in the doc.) */
+function goodSet(s) {
+  if (!s) return false;
+  if (s.st.limit !== "weight") return false;          // weight must control
+  if (s.st.layers < 4) return false;
+  if (s.truckLimit !== "weight") return false;         // truck weighs out
+  if (s.pallets < 14) return false;
+  const changed = s.st2.layers !== s.st.layers || s.st2.limit !== s.st.limit;
+  if (!changed) return false;                           // curveball must matter
+  return true;
+}
+
+export function generate(rng) {
+  // About half the runs get a best pattern that breaks the underhang limit,
+  // so Step 4 is a real decision. If that can't be found, any good set will do.
+  const wantBreak = rng.next() < 0.5;
+  let fallback = null;
+  for (let i = 0; i < 300; i++) {
+    const p = {
+      jarDia: rng.pick(2.9, 3.4, 0.05),
+      jarH: rng.pick(5.0, 6.2, 0.05),
+      jarWt: rng.pick(1.15, 1.65, 0.01),
+      maxH: rng.pick(54, 60, 1),
+      maxWt: rng.pick(1900, 2300, 50),
+      uhMax: rng.pick(0.25, 1.5, 0.25),
+      payload: rng.pick(42000, 45000, 500),
+      curveDelta: rng.pick(0.15, 0.4, 0.05),
+    };
+    const sol = solve(p);
+    if (!goodSet(sol)) continue;
+    if ((sol.fp.finalTi < sol.fp.maxTi) === wantBreak) return p;
+    fallback = fallback || p;
+  }
+  return fallback;
+}
+
+// ── What the student sees ────────────────────────────────────────────
+
+export const meta = {
+  id: "salsa-launch",
+  number: 1,
+  title: "The Salsa Launch",
+  level: "Intro",
+  minutes: 30,
+  summary: "Glass jars to a grocery DC. Size the case, build the pallet, and find out what really limits the load.",
+};
+
+/** The spec sheet: shown at the start and any time from the panel. */
+export function specSheet(p) {
+  return [
+    ["Jar", `${fmt(p.jarDia)} in dia × ${fmt(p.jarH)} in tall`],
+    ["Filled jar weight", `${fmt(p.jarWt)} lb`],
+    ["Jars per case", `${COUNT}`],
+    ["Case style", "RSC, C-flute (5/32 in)"],
+    ["Pallet", `${PAL.L} × ${PAL.W} in, ${fmt(PAL.H)} in tall, ${PAL.wt} lb`],
+    ["DC max load height", `${p.maxH} in, including the pallet`],
+    ["DC max load weight", `${lb(p.maxWt)} lb, including the pallet`],
+    ["Overhang allowed", "None"],
+    ["Max underhang", `${fmt(p.uhMax)} in per side`],
+    ["Truck", `53 ft dry van, ${RULES.truckFloorPositions} floor positions, single stack`],
+    ["Truck payload limit", `${lb(p.payload)} lb`],
+  ];
+}
+
+export function opening() {
+  return "Welcome to your first real project. We're launching a salsa line for a grocery client. Glass jars, 12 to a case, shipping to their distribution center. I've attached the jar spec and their DC's pallet rules. Design the case and the pallet and tell me how many pallets go on a truck. I'll check your work as you go.";
+}
+
+export function closing() {
+  return "Good work. You sized a case around how it gets handled, not just how it fits, and you found that weight, not height, controls a glass pallet. The truck answer is the one finance cares about: we're paying for space we can't use. Next time, see if a lighter case or a lighter pallet buys back a layer.";
+}
+
+const dimInputs = [
+  { key: "L", label: "Length", type: "number", unit: "in", step: 0.01 },
+  { key: "W", label: "Width", type: "number", unit: "in", step: 0.01 },
+  { key: "H", label: "Height", type: "number", unit: "in", step: 0.01 },
+];
+
+function dimsMatch(a, box) {
+  const L = num(a.L), W = num(a.W), H = num(a.H);
+  const hi = Math.max(L, W), lo = Math.min(L, W);
+  return near(hi, box.L, RULES.tolCaseDimIn) && near(lo, box.W, RULES.tolCaseDimIn) && near(H, box.H, RULES.tolCaseDimIn);
+}
+
+const hasWords = (text, words) => {
+  const t = String(text || "").toLowerCase();
+  return words.some((w) => t.includes(w));
+};
+const whyOk = (text) => String(text || "").trim().length >= RULES.minWhyChars;
+
+export const steps = [
+  // 1 ────────────────────────────────────────────────────────────────
+  {
+    id: "arrangement",
+    title: "Case arrangement",
+    visual: "jar-arrangements",
+    highlight: ["#csBtn"],
+    story: () =>
+      "First the case. Twelve jars can sit in a case several ways. Open the **Case Size Calculator**, choose **Cylinder**, and enter the jar from the spec sheet. Use **RSC**, **C-flute** and the calculator's default clearance.",
+    task: () => "Pick the arrangement you'd use and enter that case's outside dimensions.",
+    inputs: () => [
+      { key: "arr", label: "Arrangement", type: "select", options: ARRANGEMENTS.map(({ value, label }) => ({ value, label })) },
+      ...dimInputs,
+    ],
+    grade(a, s, p) {
+      if (a.arr === "2x6" || a.arr === "1x12")
+        return { correct: false, hints: ["Long, skinny cases of glass tip on conveyors and are hard to hand-stack. Is there a squarer option?"] };
+      if (a.arr === "2x3x2" || a.arr === "1x6x2")
+        return { correct: false, hints: ["Two layers of glass means glass on glass, plus a pad between them. What does that do to cost and breakage?"] };
+      if (a.arr !== "3x4") return { correct: false, hints: ["Pick an arrangement."] };
+      if (!dimsMatch(a, s.plain))
+        return {
+          correct: false,
+          hints: [
+            "Right arrangement. Check the dimensions: did you use C-flute and the calculator's default clearance?",
+            `Use the outside dimensions (OD) from the calculator's 3 × 4 row, with the ${fmt(p.jarDia)} in jar and ${fmt(RULES.defaultClearanceIn, 3)} in clearance.`,
+          ],
+        };
+      return { correct: true };
+    },
+    why: "A squat, near-square case is stable on a conveyor and easy to pick in a store. Pallet efficiency isn't the only thing a case has to do well.",
+    reveal: (s) => `The single-layer 3 × 4 case: **${fmt(s.plain.L)} × ${fmt(s.plain.W)} × ${fmt(s.plain.H)} in** outside.`,
+    known: (s) => ({ plainCase: s.plain }),
+  },
+
+  // 2 ────────────────────────────────────────────────────────────────
+  {
+    id: "partitions",
+    title: "Partitions",
+    visual: "partitions",
+    highlight: ["#csBtn"],
+    story: () =>
+      "Before you go further: think about what's inside that case. Twelve glass jars, shipping hundreds of miles.",
+    task: () =>
+      `Does this case need partitions? If yes, re-run the calculator with the clearance set to **${fmt(RULES.partitionClearanceIn, 3)} in** to make room for them, and enter the new outside dimensions. A partition set adds ${fmt(RULES.partitionWeightLb)} lb to the case.`,
+    inputs: () => [
+      { key: "need", label: "Partitions needed?", type: "radio", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }] },
+      ...dimInputs.map((d) => ({ ...d, showIf: { need: "yes" } })),
+      { key: "why", label: "Why? (one sentence)", type: "text" },
+    ],
+    grade(a, s) {
+      const kw = hasWords(a.why, ["glass", "contact", "break", "scuff", "strength", "rattle", "chip"]);
+      if (a.need !== "yes") return { correct: false, keywordHit: kw, hints: ["Picture 12 glass jars rattling against each other for 900 miles."] };
+      if (!whyOk(a.why)) return { correct: false, keywordHit: kw, hints: ["Add a sentence on why."] };
+      if (!dimsMatch(a, s.box))
+        return {
+          correct: false,
+          keywordHit: kw,
+          hints: [
+            `Right call. Now re-run the 3 × 4 case with ${fmt(RULES.partitionClearanceIn, 3)} in clearance and enter its outside dimensions.`,
+          ],
+        };
+      return { correct: true, keywordHit: kw };
+    },
+    why: "Partitions stop glass-on-glass breakage and add stacking strength. They also change the case size, so always size the case with them in.",
+    reveal: (s) =>
+      `Yes. With partitions the case is **${fmt(s.box.L)} × ${fmt(s.box.W)} × ${fmt(s.box.H)} in** and weighs **${fmt(s.box.wt)} lb**.`,
+    known: (s) => ({ caseBox: s.box }),
+  },
+
+  // 3 ────────────────────────────────────────────────────────────────
+  {
+    id: "pattern",
+    title: "Best pattern",
+    visual: "pallet-footprint",
+    highlight: ["#maxOHI", "#tBd"],
+    story: (p, k) =>
+      `Now the pallet. Enter your partitioned case in the builder: ${k.caseBox ? `**${fmt(k.caseBox.L)} × ${fmt(k.caseBox.W)} × ${fmt(k.caseBox.H)} in**, weighing **${fmt(k.caseBox.wt)} lb** (the calculator's case weight plus ${fmt(RULES.partitionWeightLb)} lb of partitions)` : "the case from the last step, with its weight including partitions"}, on the **Full (${PAL.L}×${PAL.W})** pallet. No overhang is allowed, so leave **Edge Offset** blank (flush with the pallet edge).`,
+    task: () => "Find the pattern with the most cases per layer. How many cases per layer?",
+    inputs: () => [{ key: "ti", label: "Cases per layer", type: "number", step: 1 }],
+    grade(a, s) {
+      const ti = num(a.ti);
+      if (ti === s.fp.maxTi) return { correct: true };
+      if (ti > s.fp.maxTi)
+        return { correct: false, hints: ["That's more than fits with no overhang. Check that Edge Offset is blank or 0."] };
+      return {
+        correct: false,
+        hints: [
+          `You're ${s.fp.maxTi - ti} short of the best. Try rotating some of the cases 90°.`,
+          "Look at the patterns list sorted by cases per layer. Which ones meet the overhang rule?",
+        ],
+      };
+    },
+    why: "The pattern list ranks every layout the engine finds. Start from the top, then check it against everything else the customer requires.",
+    reveal: (s) => `The best pattern fits **${s.fp.maxTi} cases per layer**.`,
+    known: (s) => ({ maxTi: s.fp.maxTi }),
+  },
+
+  // 4 ────────────────────────────────────────────────────────────────
+  {
+    id: "underhang",
+    title: "Underhang check",
+    visual: "underhang",
+    highlight: ["#tightBtn", "#tBd"],
+    story: (p) =>
+      `The DC wants a **tight load**: no gaps between cases. Turn on **TIGHT** in the builder so the cases pull together. Now look at the edges. The DC rejects any pallet with more than **${fmt(p.uhMax)} in** of underhang per side. Underhang is how far the load sits in from the pallet's edge; the builder shows it in the OH-W and OH-L columns as a negative number.`,
+    task: () =>
+      "For your best pattern, enter the underhang on the 40 in side (OH-W) and the 48 in side (OH-L) as positive numbers. Does it meet the limit? Then enter the cases per layer of the best pattern that does.",
+    inputs: () => [
+      { key: "uhW", label: "Underhang, 40 in side (OH-W)", type: "number", unit: "in", step: 0.01 },
+      { key: "uhL", label: "Underhang, 48 in side (OH-L)", type: "number", unit: "in", step: 0.01 },
+      { key: "meets", label: "Meets the DC's limit?", type: "radio", options: [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }] },
+      { key: "finalTi", label: "Cases per layer of the best pattern that meets it", type: "number", step: 1 },
+    ],
+    grade(a, s, p) {
+      const w = Math.abs(num(a.uhW)), l = Math.abs(num(a.uhL));
+      const match = s.fp.topCands.find((c) => near(w, c.w, RULES.tolHangIn) && near(l, c.l, RULES.tolHangIn));
+      if (!match)
+        return {
+          correct: false,
+          hints: [
+            `Turn on TIGHT, then read OH-W and OH-L for a ${s.fp.maxTi}-case pattern in the patterns table. A negative number there is underhang.`,
+            "OH-W is the 40 in side, OH-L the 48 in side. Enter them without the minus sign.",
+          ],
+        };
+      if ((a.meets === "yes") !== match.ok)
+        return { correct: false, hints: [`Compare your two numbers with the DC's ${fmt(p.uhMax)} in limit, one side at a time.`] };
+      if (num(a.finalTi) !== s.fp.finalTi)
+        return {
+          correct: false,
+          hints: [
+            match.ok
+              ? "If your best pattern already meets the limit, what's its count?"
+              : `The DC's limit is ${fmt(p.uhMax)} in per side. Edge cases hanging over air get crushed by stretch wrap. Is there a pattern lower in the list that keeps the load closer to the edges?`,
+          ],
+        };
+      return { correct: true };
+    },
+    why: "Customers reject pallets for underhang just like overhang. The highest count only wins if it passes inspection.",
+    reveal: (s) =>
+      s.fp.finalTi === s.fp.maxTi
+        ? `The ${s.fp.maxTi}-case pattern meets the limit, so it stays: **${s.fp.finalTi} cases per layer**.`
+        : `The ${s.fp.maxTi}-case pattern leaves too much underhang. The best pattern that passes has **${s.fp.finalTi} cases per layer**.`,
+    known: (s) => ({ ti: s.fp.finalTi }),
+  },
+
+  // 5 ────────────────────────────────────────────────────────────────
+  {
+    id: "layers",
+    title: "Layers and the limiting factor",
+    visual: "stack-elevation",
+    highlight: ["#maxHI", "#statsBox"],
+    story: (p, k) =>
+      `Two limits from the DC: **${p.maxH} in** tall and **${lb(p.maxWt)} lb**, both including the ${fmt(PAL.H)} in, ${PAL.wt} lb pallet.` +
+      (k.caseBox ? ` Remember your case weighs **${fmt(k.caseBox.wt)} lb** with its partitions.` : ""),
+    task: () => "Work out how many layers each limit allows, the final layer count, total cases, and the gross pallet weight. Which limit controls?",
+    inputs: () => [
+      { key: "layersH", label: "Layers allowed by height", type: "number", step: 1 },
+      { key: "layersW", label: "Layers allowed by weight", type: "number", step: 1 },
+      { key: "layers", label: "Final layers", type: "number", step: 1 },
+      { key: "total", label: "Total cases per pallet", type: "number", step: 1 },
+      { key: "gross", label: "Gross pallet weight", type: "number", unit: "lb", step: 1 },
+      { key: "limit", label: "Which limit controls?", type: "radio", options: [{ value: "height", label: "Height" }, { value: "weight", label: "Weight" }] },
+    ],
+    grade(a, s) {
+      const st = s.st;
+      if (num(a.layersH) !== st.layersH)
+        return { correct: false, hints: [`Did you take off the pallet's ${fmt(PAL.H)} in before dividing by the case height?`, "Round down: a partial layer doesn't count."] };
+      if (num(a.layersW) !== st.layersW)
+        return {
+          correct: false,
+          hints: [
+            `Did you take off the pallet's ${PAL.wt} lb, and use the case weight with partitions (the calculator's weight plus ${fmt(RULES.partitionWeightLb)} lb)?`,
+            "Work out the weight of one full layer first, then see how many fit under the limit.",
+          ],
+        };
+      if (num(a.layers) !== st.layers) return { correct: false, hints: ["The final count can't break either limit."] };
+      if (num(a.total) !== st.total) return { correct: false, hints: ["Cases per layer × layers."] };
+      if (!near(num(a.gross), st.gross, (st.gross * RULES.tolWeightPct) / 100))
+        return {
+          correct: false,
+          hints: [
+            `Total cases × case weight, plus the ${PAL.wt} lb pallet. Use the case weight with partitions (the calculator's weight plus ${fmt(RULES.partitionWeightLb)} lb).`,
+          ],
+        };
+      if (a.limit !== st.limit) return { correct: false, hints: ["Which limit gave you fewer layers?"] };
+      return { correct: true };
+    },
+    why: "Dense products like glass, liquids and cans usually hit the weight limit first. Light products hit height first. Knowing which one controls tells you where to look for savings.",
+    reveal: (s) =>
+      `Height allows **${s.st.layersH}** layers, weight allows **${s.st.layersW}**, so **${s.st.layers} layers**: ${s.st.total} cases, about **${lb(s.st.gross)} lb**. Weight controls.`,
+    known: (s) => ({ layers: s.st.layers, total: s.st.total, gross: Math.round(s.st.gross), loadH: s.st.loadH, limit: s.st.limit }),
+  },
+
+  // 6 ────────────────────────────────────────────────────────────────
+  {
+    id: "stability",
+    title: "Stability",
+    visual: "column-vs-interlock",
+    highlight: ["#interlockBtn", "#v3d"],
+    story: () =>
+      "Heavy glass, stacked high, riding in a truck that brakes and turns. Look at your pallet in **3D**. What keeps it standing and in one piece?",
+    task: () => "Choose column stack or interlock, pick the stabilizing supplies you'd use, and say why.",
+    inputs: () => [
+      { key: "method", label: "Stacking", type: "radio", options: [{ value: "column", label: "Column stack" }, { value: "interlock", label: "Interlock" }] },
+      {
+        key: "supplies",
+        label: "Supplies",
+        type: "checks",
+        options: [
+          { value: "tie", label: "Tie sheets between layers" },
+          { value: "slip", label: "Slip sheet on the pallet" },
+          { value: "corner", label: "Corner boards" },
+          { value: "cap", label: "Top cap" },
+          { value: "wrap", label: "Stretch wrap" },
+        ],
+      },
+      { key: "tieEvery", label: "Tie sheet every how many layers?", type: "number", step: 1, showIf: { supplies: "tie" } },
+      { key: "why", label: "Why? (one or two sentences)", type: "text" },
+    ],
+    grade(a) {
+      const kw = hasWords(a.why, ["compress", "strength", "shift", "heavy", "corner", "align", "load"]);
+      const sup = Array.isArray(a.supplies) ? a.supplies : [];
+      if (a.method !== "column")
+        return {
+          correct: false,
+          keywordHit: kw,
+          hints: ["Interlocking ties layers together, but each case now sits across the seams of the cases below. What does that do to the stacking strength a heavy glass load depends on?"],
+        };
+      if (!sup.includes("tie") || !sup.includes("wrap"))
+        return { correct: false, keywordHit: kw, hints: ["Column stacks are strong but layers can split apart in transit. What holds them together?"] };
+      const every = num(a.tieEvery);
+      if (!(every >= 1 && every <= RULES.salsaTieSheetMaxEvery))
+        return { correct: false, keywordHit: kw, hints: [`How far apart can tie sheets be on a tall, heavy column stack? Think every few layers, not once.`] };
+      if (!sup.includes("cap"))
+        return { correct: false, keywordHit: kw, hints: ["The wrap pulls down hard on the top layer's edges. What protects them?"] };
+      if (!whyOk(a.why)) return { correct: false, keywordHit: kw, hints: ["Add a sentence on why."] };
+      return { correct: true, keywordHit: kw };
+    },
+    why: "Column stack keeps the case corners lined up, which is where a corrugated case carries its load. You then add tie sheets and wrap to keep the columns from separating.",
+    reveal: () =>
+      `**Column stack**, with **tie sheets every ${RULES.salsaTieSheetMaxEvery} layers or less**, a **top cap** and **stretch wrap**. Corner boards are a good extra.`,
+    known: () => ({ stacking: "column" }),
+  },
+
+  // 7 ────────────────────────────────────────────────────────────────
+  {
+    id: "truck",
+    title: "The truck",
+    visual: "truck",
+    highlight: ["#vtrk"],
+    story: (p) =>
+      `Logistics wants to know how many pallets ship per truck. The trailer has **${RULES.truckFloorPositions} floor positions**, single stack, and a **${lb(p.payload)} lb** payload limit.`,
+    task: () => "How many pallets fit on the truck, and what stops you?",
+    inputs: () => [
+      { key: "pallets", label: "Pallets per truck", type: "number", step: 1 },
+      { key: "limit", label: "What stops you?", type: "radio", options: [{ value: "floor", label: "Floor positions" }, { value: "weight", label: "Payload limit" }] },
+    ],
+    grade(a, s) {
+      const n = num(a.pallets);
+      if (n === RULES.truckFloorPositions && s.pallets < n)
+        return { correct: false, hints: [`Multiply your pallet weight by ${RULES.truckFloorPositions}. Compare it to the payload limit.`] };
+      if (n !== s.pallets)
+        return { correct: false, hints: ["Payload limit ÷ gross pallet weight, rounded down.", "Use the gross pallet weight from step 5, pallet included."] };
+      if (a.limit !== s.truckLimit) return { correct: false, hints: ["Are all the floor positions full?"] };
+      return { correct: true };
+    },
+    why: "A truck that weighs out leaves floor space empty. Freight is paid per truck, so every pound of packaging you save is product you can ship.",
+    reveal: (s) =>
+      `**${s.pallets} pallets**: ${s.pallets} × ${lb(s.st.gross)} lb stays under the payload limit, so ${RULES.truckFloorPositions - s.pallets} floor positions ride empty. The truck weighs out.`,
+    known: (s) => ({ pallets: s.pallets }),
+  },
+
+  // 8 ────────────────────────────────────────────────────────────────
+  {
+    id: "curveball",
+    title: "Curveball",
+    visual: "jar-change",
+    highlight: ["#csBtn", "#statsBox"],
+    story: (p) =>
+      `Purchasing switched jar suppliers to save money. The new jar is **${fmt(p.curveDelta)} in taller**: same diameter, same weight. Does anything change?`,
+    task: () =>
+      "Re-run the partitioned case, then enter the new case height, layers, total cases per pallet, and which limit controls now. Say in a sentence what changed.",
+    inputs: () => [
+      { key: "H", label: "New case height", type: "number", unit: "in", step: 0.01 },
+      { key: "layers", label: "Layers", type: "number", step: 1 },
+      { key: "total", label: "Total cases per pallet", type: "number", step: 1 },
+      { key: "limit", label: "Which limit controls?", type: "radio", options: [{ value: "height", label: "Height" }, { value: "weight", label: "Weight" }] },
+      { key: "why", label: "What changed? (one sentence)", type: "text" },
+    ],
+    grade(a, s) {
+      const kw = hasWords(a.why, ["layer", "height", "taller", "fewer", "lost", "controls"]);
+      if (!near(num(a.H), s.newBox.H, RULES.tolCaseDimIn))
+        return { correct: false, keywordHit: kw, hints: ["Same case, taller jar. Re-run the calculator with the new jar height and the partition clearance."] };
+      if (num(a.layers) !== s.st2.layers || num(a.total) !== s.st2.total)
+        return { correct: false, keywordHit: kw, hints: ["A taller case means taller layers. Check the height limit again, then the weight limit."] };
+      if (a.limit !== s.st2.limit) return { correct: false, keywordHit: kw, hints: ["Which limit gives fewer layers now?"] };
+      if (!whyOk(a.why)) return { correct: false, keywordHit: kw, hints: ["Add a sentence on what changed."] };
+      return { correct: true, keywordHit: kw };
+    },
+    why: "A supplier change that saves a penny a jar can cost a full layer per pallet. Engineers catch this before purchasing signs the contract.",
+    reveal: (s) =>
+      `The case grows to **${fmt(s.newBox.H)} in** tall. That gives **${s.st2.layers} layers** and **${s.st2.total} cases**, and **${s.st2.limit}** now controls.`,
+    known: (s) => ({ newCaseH: s.newBox.H, newLayers: s.st2.layers }),
+  },
+];
