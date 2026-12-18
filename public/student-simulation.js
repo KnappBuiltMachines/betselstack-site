@@ -30,7 +30,7 @@
     });
   }
   function rich(s) {
-    return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+    return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\n/g, "<br>");
   }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -289,6 +289,129 @@
     return h + "</div>";
   }
 
+  // ── grade report PDF (for the student to hand in) ──────────────────────
+  function pdfText(v) {
+    return String(v == null ? "" : v).replace(/\*\*/g, "").replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/→/g, "->")
+      .replace(/[✓✔]/g, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2022\u2026]/g, "");
+  }
+  function downloadReport(runId) {
+    var J = window.jspdf && window.jspdf.jsPDF;
+    if (!J) { alert("The PDF tool hasn't loaded yet. Please try again in a moment."); return; }
+    S.err = ""; S.busyPdf = true; render(true);
+    api("/api/simulation/report?id=" + encodeURIComponent(runId)).then(function (j) {
+      buildPdf(J, j.report);
+      S.busyPdf = false; render(true);
+    }).catch(function (e) { S.busyPdf = false; S.err = e.message; render(true); });
+  }
+  function buildPdf(J, r) {
+    var doc = new J({ unit: "pt", format: "letter" });
+    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48, y = M;
+    var AMB = [214, 140, 20], INKC = [30, 33, 38], GREY = [110, 116, 124], LINEC = [220, 222, 226];
+    function need(h) { if (y + h > H - 60) { doc.addPage(); y = M; } }
+    function txt(t, x, o) {
+      o = o || {};
+      doc.setFont("helvetica", o.b ? "bold" : o.i ? "italic" : "normal");
+      doc.setFontSize(o.s || 10);
+      doc.setTextColor.apply(doc, o.c || INKC);
+      var lines = doc.splitTextToSize(pdfText(t), o.w || W - x - M);
+      var lh = (o.s || 10) * 1.35;
+      lines.forEach(function (ln) { need(lh); doc.text(ln, x, y); y += lh; });
+    }
+    function rule() { need(10); doc.setDrawColor.apply(doc, LINEC); doc.setLineWidth(0.6); doc.line(M, y, W - M, y); y += 12; }
+
+    // Header
+    doc.setFillColor.apply(doc, AMB); doc.rect(0, 0, W, 6, "F");
+    y = M; txt("STUDENT SIMULATION · GRADE REPORT", M, { s: 9, b: 1, c: AMB });
+    y += 14; txt(r.scenario.title, M, { s: 20, b: 1 });
+    txt("Betsel Stack Student Edition · Not for Commercial Use", M, { s: 9, c: GREY });
+    y += 6;
+
+    // Student + score
+    var top = y, pct = Math.round((r.score / Math.max(1, r.maxScore)) * 100);
+    var rows = [["Student", r.student.name], ["Email", r.student.email], ["School", r.student.school], ["Scenario", r.scenario.title + " (" + r.scenario.level + ")"], ["Attempt", String(r.attempt)],
+      ["Started", new Date(r.startedAt).toLocaleString()], ["Completed", new Date(r.completedAt).toLocaleString()]];
+    rows.forEach(function (rw) { txt(rw[0], M, { s: 9, c: GREY }); y -= 12.15; txt(rw[1], M + 70, { s: 10, w: 270 }); });
+    var bx = W - M - 150;
+    doc.setDrawColor.apply(doc, AMB); doc.setLineWidth(1.5); doc.roundedRect(bx, top, 150, 92, 6, 6, "S");
+    doc.setFont("helvetica", "bold"); doc.setFontSize(28); doc.setTextColor.apply(doc, INKC);
+    doc.text(r.score + " / " + r.maxScore, bx + 75, top + 44, { align: "center" });
+    doc.setFontSize(12); doc.setTextColor.apply(doc, AMB); doc.text(pct + "%", bx + 75, top + 66, { align: "center" });
+    doc.setFontSize(8); doc.setTextColor.apply(doc, GREY); doc.text("SCORE", bx + 75, top + 82, { align: "center" });
+    y = Math.max(y, top + 104); rule();
+
+    // Summary table
+    txt("SUMMARY", M, { s: 9, b: 1, c: AMB }); y += 2;
+    var cx = [M, M + 28, W - M - 190, W - M - 120, W - M - 60];
+    doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor.apply(doc, GREY);
+    ["#", "Step", "Tries", "Points", "Result"].forEach(function (h, i) { doc.text(h, cx[i], y); }); y += 6; rule(); y -= 4;
+    r.steps.forEach(function (st) {
+      need(16);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor.apply(doc, INKC);
+      doc.text(String(st.number), cx[0], y); doc.text(pdfText(st.title), cx[1], y);
+      doc.text(String(st.tries.length), cx[2], y); doc.text(st.points + " / " + st.maxPoints, cx[3], y);
+      var last = st.tries[st.tries.length - 1];
+      doc.setTextColor.apply(doc, st.revealed ? [176, 110, 10] : [40, 140, 70]);
+      doc.text(st.revealed ? "Answer shown" : last && last.correct ? (last.tryNo === 1 ? "Correct" : "Correct, try " + last.tryNo) : "—", cx[4], y);
+      y += 16;
+    });
+    y += 4; rule();
+
+    // The student's numbers
+    txt("THIS RUN'S NUMBERS (EVERY STUDENT GETS DIFFERENT ONES)", M, { s: 9, b: 1, c: AMB }); y += 2;
+    r.spec.forEach(function (rw) { txt(rw[0], M, { s: 9, c: GREY, w: 170 }); y -= 12.15; txt(rw[1], M + 175, { s: 9.5 }); });
+    y += 4; rule();
+
+    // Step by step
+    txt("STEP BY STEP: EVERY ANSWER SUBMITTED", M, { s: 9, b: 1, c: AMB }); y += 4;
+    r.steps.forEach(function (st) {
+      need(90);
+      txt(st.number + ". " + st.title + "   (" + st.points + " / " + st.maxPoints + " pts)", M, { s: 11.5, b: 1 });
+      // The question, as the student saw it
+      if (st.story || st.task) {
+        y += 2;
+        var qTop = y - 9;
+        txt("QUESTION", M + 10, { s: 7.5, b: 1, c: GREY });
+        if (st.story) String(st.story).split("\n").forEach(function (ln) { if (ln.trim()) txt(ln, M + 10, { s: 9.5, w: W - 2 * M - 20 }); });
+        if (st.task) txt("Task: " + st.task, M + 10, { s: 9.5, b: 1, w: W - 2 * M - 20 });
+        doc.setDrawColor.apply(doc, AMB); doc.setLineWidth(1.2);
+        if (y > qTop) doc.line(M + 2, Math.max(qTop, M - 10), M + 2, y - 8);
+        y += 4;
+        txt("STUDENT'S ANSWERS", M + 10, { s: 7.5, b: 1, c: GREY });
+      }
+      st.tries.forEach(function (t) {
+        var res = t.correct ? "correct, +" + t.points : t.revealed ? "missed; answer shown" : "not correct";
+        txt("Try " + t.tryNo + ": " + res, M + 10, { s: 9.5, b: 1, c: t.correct ? [40, 140, 70] : [176, 60, 50] });
+        t.answers.forEach(function (a) {
+          var sep = /[?:]$/.test(a.label) ? " " : ": ";
+          if (a.written) txt(a.label + sep + '"' + a.value + '"', M + 20, { s: 9.5, i: 1 });
+          else txt(a.label + sep + a.value, M + 20, { s: 9.5 });
+        });
+        var fb = String(t.feedback || "").split("\n").slice(t.correct ? 1 : 0).join("\n");
+        if (fb && !t.correct) txt("Feedback: " + fb, M + 20, { s: 8.5, c: GREY });
+        else if (fb) txt(fb, M + 20, { s: 8.5, c: GREY });
+        y += 2;
+      });
+      if (st.answer) {
+        y += 2;
+        txt((st.answerLabel || "Correct answer") + (st.revealed ? " (shown to the student after 3 misses)" : "") + ": " + st.answer, M + 10, { s: 9, c: st.revealed ? [176, 110, 10] : [40, 120, 70] });
+      }
+      y += 4; rule();
+    });
+    rule();
+    txt("Written answers are not graded automatically. They are included for the instructor to review.", M, { s: 9, i: 1, c: GREY });
+
+    // Footer on every page
+    var n = doc.getNumberOfPages();
+    for (var i = 1; i <= n; i++) {
+      doc.setPage(i);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor.apply(doc, GREY);
+      doc.text("Report ID " + r.verify.id + "   ·   Verification code " + r.verify.code + "   ·   Verify at " + r.verify.url.replace(/^https?:\/\//, "").split("?")[0], M, H - 28);
+      doc.text("Page " + i + " of " + n, W - M, H - 28, { align: "right" });
+    }
+    var safe = (r.student.name || "student").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    doc.save("Betsel-Stack-Simulation-" + r.scenario.title.replace(/[^A-Za-z0-9]+/g, "-") + "-" + safe + "-attempt-" + r.attempt + ".pdf");
+  }
+
   // ── highlight builder elements ("Show me where") ────────────────────
   function highlight(sels) {
     clearHi();
@@ -496,6 +619,7 @@
     if (d === "hi") highlight((S.run && S.run.step && S.run.step.highlight) || []);
     if (d === "home") goHome();
     if (d === "review") { S.view = "run"; render(); }
+    if (d === "pdf" && S.run) downloadReport(S.run.id);
     if (d === "wsrestore" && S.wsOffer) { if (applyWorkspace(S.wsOffer)) note("Simulation: restored your builder setup for this scenario."); S.wsOffer = null; render(true); }
     if (d === "wskeep") { S.wsOffer = null; saveWorkspace(false); render(true); }
   }
@@ -666,7 +790,10 @@
         return "<li><b>" + esc(s.title) + '</b><div class="why">' + rich(s.reveal) + "</div></li>";
       }).join("") + "</ol>";
     }
-    h += '<button class="btn" data-do="start" data-v="' + esc(run.scenario.id) + '">Try again with new numbers</button><button class="btn g" data-do="home">Back to scenarios</button>';
+    if (S.err) h += '<div class="err">' + esc(S.err) + "</div>";
+    h += '<button class="btn" data-do="pdf"' + (S.busyPdf ? " disabled" : "") + ">" + (S.busyPdf ? "Building your report…" : "Download grade report (PDF)") + "</button>";
+    h += '<div style="color:#888;font-size:12px;margin-top:6px">Includes every answer you submitted and a code your professor can check at betselstack.com/verify-report.</div>';
+    h += '<button class="btn g" data-do="start" data-v="' + esc(run.scenario.id) + '">Try again with new numbers</button><button class="btn g" data-do="home">Back to scenarios</button>';
     return h;
   }
 
