@@ -8965,8 +8965,13 @@ function csGenerate(){
       const orients = (CS.pkgType==='cylinder' || Math.abs(inp.uL-inp.uW)<1e-9)
         ? [[inp.uL, inp.uW]]
         : [[inp.uL, inp.uW],[inp.uW, inp.uL]];
-      for(const [dx,dy] of orients){
-        const idL = a*dx + inp.clr, idW = b*dy + inp.clr, idH = nz*inp.uH + inp.clr;
+      for(const [ox,oy] of orients){
+        // Industry convention: Length is the longer side, Width the shorter.
+        // Swap the grid when needed so L x W always reads long x short (this
+        // also puts the flaps on the short side for board-weight estimates).
+        let a2=a, b2=b, dx=ox, dy=oy;
+        if(a*ox < b*oy){ a2=b; b2=a; dx=oy; dy=ox; }
+        const idL = a2*dx + inp.clr, idW = b2*dy + inp.clr, idH = nz*inp.uH + inp.clr;
         // Dedupe: case L/W labels are interchangeable at the pallet level
         const key = [r2(Math.min(idL,idW)), r2(Math.max(idL,idW)), r2(idH)].join('|');
         if(seen.has(key)) continue;
@@ -8976,7 +8981,7 @@ function csGenerate(){
         const boardWt = blank/144 * csBoardLbPerFt2(inp.t);          // lbs
         const caseWt = inp.count*inp.unitWtLbs + boardWt;            // lbs
         results.push({
-          arr:`${a}×${b}×${nz}`, a, b, nz, dx, dy,
+          arr:`${a2}×${b2}×${nz}`, a:a2, b:b2, nz, dx, dy,
           odL:r2(od.L), odW:r2(od.W), odH:r2(od.H),
           boardWt:r2(boardWt), caseWt:r2(caseWt),
           cube:r2(od.L*od.W*od.H/1728),                              // ft³

@@ -175,10 +175,10 @@
 
   var VIS = {
     "jar-arrangements": function (p) {
-      var d = 12, top = 40, labelY = top + 6 * d + 26, out = "";
+      var d = 11, top = 40, labelY = top + 3 * d + 34, out = "";
       // [cols, rows, layers, label] centred in four equal columns
-      [[3, 4, 1, "3 × 4"], [2, 6, 1, "2 × 6"], [2, 3, 2, "2 × 3 × 2"], [1, 6, 2, "1 × 6 × 2"]].forEach(function (o, i) {
-        var cx = 40 + i * 80, w = o[0] * d + 8;
+      [[4, 3, 1, "4 × 3"], [6, 2, 1, "6 × 2"], [3, 2, 2, "3 × 2 × 2"], [6, 1, 2, "6 × 1 × 2"]].forEach(function (o, i) {
+        var cx = 42 + i * 79, w = o[0] * d + 8;
         out += jarGrid(cx - w / 2, top, o[0], o[1], d, o[2]).svg + t(cx, labelY, o[3], { b: 1 });
         out += t(cx, labelY + 14, o[2] > 1 ? "two layers" : "one layer", { c: "#999", s: 10 });
       });
@@ -573,7 +573,7 @@
   function openRun(id) {
     renderLoading();
     return api("/api/simulation/run?id=" + encodeURIComponent(id)).then(function (j) {
-      S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+      S.err = ""; S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
       restoreForRun(j.run, false);
     }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
   }
@@ -589,7 +589,7 @@
     renderLoading();
     saveWorkspace(false);
     api("/api/simulation/start", { scenario: id }).then(function (j) {
-      S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
+      S.err = ""; S.run = j.run; S.lastResult = null; S.draft = {}; S.view = "run"; render();
       WS.last = ""; restoreForRun(j.run, true);
     }).catch(function (e) { S.err = e.message; S.view = "home"; render(); });
   }
