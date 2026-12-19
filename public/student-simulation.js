@@ -516,11 +516,15 @@
   }
   function restoreLater(run) {
     api("/api/simulation/workspace?id=" + encodeURIComponent(run.id)).then(function (w) {
+      // File → New reloads the builder with ?new=…: the student asked for a
+      // clean builder, so offer the saved setup instead of loading it.
+      var freshStart = /[?&]new=/.test(location.search);
       if (w.workspace) {
-        if (!builderHasWork()) { if (applyWorkspace(w.workspace)) note("Simulation: restored your builder setup for this scenario."); }
+        if (freshStart) { S.wsOffer = w.workspace; render(true); }
+        else if (!builderHasWork()) { if (applyWorkspace(w.workspace)) note("Simulation: restored your builder setup for this scenario."); }
         else if (JSON.stringify(w.workspace) !== JSON.stringify(snapshot())) { S.wsOffer = w.workspace; render(true); }
         else WS.last = JSON.stringify(w.workspace);
-      } else if (!builderHasWork()) applySetup(run.builderSetup);
+      } else if (!builderHasWork() && !freshStart) applySetup(run.builderSetup);
     }).catch(function () {});
   }
   setInterval(function () { if (S.on) saveWorkspace(false); }, 15000);
@@ -765,7 +769,7 @@
     }
     prefill(run);
     if (S.wsOffer) {
-      h += '<div class="card"><b>Your builder setup for this scenario is saved.</b><div style="font-size:13px;color:#bbb;margin-top:4px">The builder has something else in it right now. Load the case, pallet and trailer you were using in this run?</div>' +
+      h += '<div class="card"><b>Your builder setup for this scenario is saved.</b><div style="font-size:13px;color:#bbb;margin-top:4px">Load the case, pallet, limits and trailer you were using in this run?</div>' +
         '<div class="row"><button class="btn" data-do="wsrestore">Restore my setup</button><button class="btn g" data-do="wskeep">Keep what\'s open</button></div></div>';
     }
     var s = run.step;
