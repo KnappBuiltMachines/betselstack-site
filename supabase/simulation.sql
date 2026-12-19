@@ -85,3 +85,13 @@ create policy "students read own attempts"
 -- they had in the builder for that scenario.
 alter table public.simulation_runs add column if not exists builder_state jsonb;
 alter table public.simulation_runs add column if not exists builder_saved_at timestamptz;
+
+-- ── Added Dec 18 2026: each run's answer key, frozen when the run starts ──
+-- So a later change to a formula never shifts the numbers of a run in
+-- progress. No policies: only the server can read it, never students.
+create table if not exists public.simulation_keys (
+  run_id      uuid primary key references public.simulation_runs(id) on delete cascade,
+  solution    jsonb not null,
+  created_at  timestamptz not null default now()
+);
+alter table public.simulation_keys enable row level security;

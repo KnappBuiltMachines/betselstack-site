@@ -119,6 +119,14 @@
     "#bsSim .lab .fx{padding:8px 12px 10px;border-top:1px solid #2f3236;background:#22252a;font-size:13px}",
     "#bsSim .lab .fx ul{margin:4px 0 0;padding-left:18px}#bsSim .lab .fx li{margin:3px 0}",
     "#bsSim .fb.nt{background:#262a2f;border:1px solid #4a4d52}",
+    "#bsSim table.cmp{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}",
+    "#bsSim table.cmp th{text-align:left;color:#aaa;font-weight:400;font-family:'Share Tech Mono',monospace;font-size:11px;padding:4px;border-bottom:1px solid #3a3a3a}",
+    "#bsSim table.cmp td,#bsSim table.cmp th,#bsSim table.hist td,#bsSim table.spec td{white-space:normal;overflow:visible;text-overflow:clip;max-width:none}",
+    "#bsSim table.cmp td{padding:5px 4px;border-bottom:1px solid #2f3236;vertical-align:top}",
+    "#bsSim table.cmp td.ok{color:#5ec97a}#bsSim table.cmp td.no{color:#ff8a8a}",
+    "#bsSim .work{background:#1f2328;border:1px solid #34373c;border-radius:8px;padding:6px 12px 8px;margin:10px 0}",
+    "#bsSim .work summary{color:#f5a623;font:12px 'Share Tech Mono',monospace;letter-spacing:1px}",
+    "#bsSim .work ol{margin:6px 0 0;padding-left:18px}#bsSim .work li{margin:4px 0;font-size:13px}",
     "#bsSimTab{position:fixed;right:0;top:120px;z-index:5100;background:#f5a623;color:#1a1a1a;border:none;border-radius:6px 0 0 6px;padding:10px 8px;cursor:pointer;font:600 12px 'Share Tech Mono',monospace;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:-4px 0 12px rgba(0,0,0,.4)}",
     ".bsSimHi{position:fixed;z-index:5090;border:3px solid #f5a623;border-radius:6px;pointer-events:none;box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 18px #f5a623;animation:bsSimP 1s ease-in-out 3}",
     "@keyframes bsSimP{50%{box-shadow:0 0 0 4000px rgba(0,0,0,.25),0 0 4px #f5a623}}",
@@ -278,6 +286,19 @@
     if (!lines || !lines.length) return "";
     return '<details class="notes" open><summary>DANA\'S NOTES · WHAT YOU NEED TO KNOW</summary>' + lines.map(function (l) { return "<p>" + rich(l) + "</p>"; }).join("") + "</details>";
   }
+  function explainCard(ex, open, showCmp) {
+    if (!ex) return "";
+    var h = "";
+    if (showCmp && ex.compare && ex.compare.length) {
+      h += '<table class="cmp"><tr><th>Question</th><th>Yours</th><th>Correct</th></tr>' + ex.compare.map(function (r) {
+        return "<tr><td>" + esc(r.label) + '</td><td class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✓ " : "✗ ") + esc(r.yours) + "</td><td>" + esc(r.correct) + "</td></tr>";
+      }).join("") + "</table>";
+    }
+    if (ex.work && ex.work.length) {
+      h += '<details class="work"' + (open ? " open" : "") + '><summary>HOW IT\'S WORKED OUT</summary><ol>' + ex.work.map(function (w) { return "<li>" + rich(w) + "</li>"; }).join("") + "</ol></details>";
+    }
+    return h;
+  }
   function labReport(r, test) {
     if (!r) return "";
     var h = '<div class="lab"><div class="lh"><span>LAB REPORT · ' + esc(test || "ISTA 3E") + '</span><span style="color:' + (r.pass ? GN : RD) + '">' + (r.pass ? "PASSED" : "FAILED") + "</span></div>";
@@ -394,6 +415,16 @@
       if (st.answer) {
         y += 2;
         txt((st.answerLabel || "Correct answer") + (st.revealed ? " (shown to the student after 3 misses)" : "") + ": " + st.answer, M + 10, { s: 9, c: st.revealed ? [176, 110, 10] : [40, 120, 70] });
+      }
+      if (st.explain && st.explain.compare && st.explain.compare.some(function (x) { return !x.ok; })) {
+        txt("Final answer vs. correct:", M + 10, { s: 8.5, b: 1, c: GREY });
+        st.explain.compare.forEach(function (c) {
+          txt((c.ok ? "OK   " : "X    ") + c.label + ": " + c.yours + (c.ok ? "" : "   (correct: " + c.correct + ")"), M + 20, { s: 8.5, c: c.ok ? GREY : [176, 60, 50] });
+        });
+      }
+      if (st.explain && st.explain.work && st.explain.work.length) {
+        txt("How it's worked out:", M + 10, { s: 8.5, b: 1, c: GREY });
+        st.explain.work.forEach(function (w, i) { txt((i + 1) + ". " + w, M + 20, { s: 8.5, c: GREY }); });
       }
       y += 4; rule();
     });
@@ -604,6 +635,12 @@
       if (j.result.advanced) { S.pending = j.run; S.view = "result"; }
       else { S.run = j.run || S.run; }
       render();
+      // Bring the result into view: the retry note sits by the button, a
+      // wrong answer's feedback above the form, a finished step at the top.
+      try {
+        var el = j.result.retry ? document.getElementById("bsSimRetry") : j.result.advanced ? null : panel.querySelector(".fb.no, .lab");
+        if (el) el.scrollIntoView({ block: "center", behavior: "smooth" }); else body().scrollTop = 0;
+      } catch (e) {}
     }).catch(function (e) { S.busy = false; S.err = e.message; render(); });
   }
 
@@ -742,7 +779,7 @@
     if (s.highlight && s.highlight.length) h += '<button class="btn g" data-do="hi">Show me where in the builder</button>';
     var lr = S.lastResult, left = function (n) { return '<div class="why">' + n + " " + (n === 1 ? "try" : "tries") + " left on this step.</div>"; };
     if (lr && lr.retry) {
-      h += '<div class="fb nt">' + rich(lr.feedback) + "</div>";
+      // shown next to the button instead
     } else if (lr && !lr.correct && !lr.advanced) {
       if (lr.report) h += labReport(lr.report) + '<div class="fb no">' + rich(lr.feedback) + left(lr.triesLeft) + "</div>";
       else h += '<div class="fb no"><b>Not quite.</b> ' + rich(lr.feedback) + left(lr.triesLeft) + "</div>";
@@ -754,6 +791,7 @@
     h += s.inputs.map(field).join("");
     if (S.err) h += '<div class="err">' + esc(S.err) + "</div>";
     h += '<button class="btn" data-do="submit"' + (S.busy ? " disabled" : "") + ">" + (S.busy ? "Checking…" : esc(s.submitLabel || "Check my answer")) + "</button>";
+    if (lr && lr.retry) h += '<div class="fb nt" id="bsSimRetry" style="margin-top:8px">' + rich(lr.feedback) + '<div class="why">This didn\'t use up a try.</div></div>';
     h += '<div style="color:#888;font-size:12px;margin-top:8px">' + (s.submitLabel ? "Points: 10 if your first design passes, 7 on the second, 4 on the third." : "Points this step: 10 on the first try, 7 on the second, 4 on the third.") + "</div>";
     if (run.currentStep > 1) h += '<div class="lbl">Earlier steps</div>' + reviewList(run);
     return h;
@@ -765,6 +803,10 @@
     if (r.report) h += labReport(r.report);
     if (r.correct) h += '<div class="fb ok"><b>' + esc(r.feedback) + "</b> +" + r.points + " points</div>";
     else h += '<div class="fb rv"><b>' + esc(r.feedback) + "</b><div class=\"why\">" + rich(r.reveal || "") + "</div></div>";
+    if (r.explain) {
+      var anyWrong = r.explain.compare && r.explain.compare.some(function (x) { return !x.ok; });
+      h += explainCard(r.explain, r.revealed || !r.correct || anyWrong, r.revealed || anyWrong);
+    }
     if (r.why) h += dana(r.why);
     if (next && next.status === "completed") h += '<button class="btn" data-do="next">See how you did</button>';
     else h += '<button class="btn" data-do="next">Next step</button>';
@@ -774,7 +816,7 @@
   function reviewList(run) {
     return '<ol class="steps" style="padding-left:18px">' + run.history.filter(function (s) { return s.finished; }).map(function (s) {
       return "<li><b>" + esc(s.title) + "</b> · " + s.points + " pts" + (s.revealed ? ' · <span style="color:#c8831a">answer shown</span>' : s.tries > 1 ? " · " + s.tries + " tries" : "") +
-        (s.reveal ? '<div class="why">' + rich(s.reveal) + "</div>" : "") + "</li>";
+        (s.reveal ? '<div class="why">' + rich(s.reveal) + "</div>" : "") + explainCard(s.explain, false, s.revealed) + "</li>";
     }).join("") + "</ol>";
   }
 
