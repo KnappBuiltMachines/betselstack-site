@@ -467,6 +467,10 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
     <div class="dl" style="margin-bottom:2px;">MAX STACK HEIGHT (<span id="mhU">in</span>)</div>
     <input type="number" id="maxHI" min="0" step="0.5" placeholder='e.g. 96"' oninput="ST.maxH=this.value; const _v=parseFloat(this.value); if(!this.value||_v<=0||isNaN(_v)){ _clearPalletState(); } else { _autoCalculate(600); }" style="margin-bottom:5px;"/>
     <div id="maxHA"></div>
+    <!-- Max pallet weight: layers by weight vs. by height, for the selected pattern -->
+    <div class="dl" style="margin:6px 0 2px;">MAX PALLET WEIGHT (<span id="palWtU">lbs</span>, incl. pallet)</div>
+    <input type="number" id="palWtI" min="0" step="10" placeholder="e.g. 2200" oninput="ST.palletWeightLimit=this.value; palWtUpdate()" style="margin-bottom:5px;"/>
+    <div id="palWtOut" style="font-size:11px;color:#ccc;line-height:1.55;"></div>
   </div>
 
   <!-- Packaging options -->
@@ -3765,7 +3769,7 @@ function buildReportData(){
   // Pallet tare weight from pallet type: full=50, half=25, quarter=12.5, sixth=7.5
   const palletTareWeight = PALLETS[ST.palletKey].tare || 50;
   const totalPalletWeight=r2(totalCaseWeight+palletTareWeight);
-  const wtLimit=parseFloat(ST.palletWeightLimit)||0;
+  const wtLimit=palWtLimitLb();
   const wtStatus=wtLimit>0?(totalPalletWeight>wtLimit?'EXCEEDS LIMIT':'Within limit'):'No limit set';
   const seamA=s&&s.seamFracA!==undefined?r2((1-s.seamFracA)*100)+'%':'—';
   const seamB=s&&s.seamFracB!==undefined?r2((1-s.seamFracB)*100)+'%':'—';
@@ -5116,6 +5120,9 @@ function renderStats(){
     ?`Custom (${TRK.dims.L}"×${TRK.dims.W}"×${TRK.dims.H}")`
     :trkPreset?trkPreset.label:'—';
   ST._grossPalletLb = totalCaseWeight>0 ? totalPalletWeight : 0;
+  ST._palWtInfo = { multi: !!isMultiCaseMode, TI: typeof TI==='number'?TI:0, HI: typeof HI==='number'?HI:0,
+    caseWt: caseWt||0, tare: palletTareWeight, hasMaxH: parseFloat(ST.maxH)>0 };
+  setTimeout(()=>{ try{ palWtUpdate(); }catch(e){} },0);
   const _loadedN = trkLoadedPallets();
   const palletsPerTruck = trkLastResult.totalPallets>0
     ?(_loadedN<trkLastResult.totalPallets?`${_loadedN} (of ${trkLastResult.totalPallets})`:String(_loadedN)):'—';
@@ -5806,6 +5813,43 @@ function trkUpdateCustom(){
   TRK_PRESETS['custom'] = {label:'Custom', L, W, H};
   trkUpdateStackButtons();
   if(ST.stats){ trkGenerate(); }
+}
+
+// ── Max pallet weight: how many layers does the weight limit allow? ──
+// Uses the selected pattern's cases per layer and case weight, and compares
+// layers allowed by weight with the layers the height limit allows (HI).
+function palWtLimitLb(){
+  const v = parseFloat(ST.palletWeightLimit);
+  if(!(v>0)) return 0;
+  return ST.isMetric ? v/0.453592 : v;
+}
+function palWtUpdate(){
+  const out = document.getElementById('palWtOut');
+  const uEl = document.getElementById('palWtU'); if(uEl) uEl.textContent = wu();
+  if(!out) return;
+  const info = ST._palWtInfo;
+  if(!info || !(info.TI>0) || !(info.caseWt>0)){ out.innerHTML = '<span style="color:var(--dm)">Enter case weights and build a pattern to check pallet weight.</span>'; return; }
+  if(info.multi){ out.innerHTML = '<span style="color:var(--dm)">The layer-by-layer weight check works for single-case pallets.</span>'; return; }
+  const layerWt = info.TI * info.caseWt;
+  const lim = palWtLimitLb();
+  const hLabel = info.hasMaxH ? 'Height allows' : 'Current HI';
+  let html = `One layer: ${info.TI} × ${wtFmt(info.caseWt)} = <b style="color:var(--go)">${wtFmt(layerWt)}</b>`;
+  if(!(lim>0)){
+    html += `<br>${info.HI} layers = ${wtFmt(info.HI*layerWt + info.tare)} incl. ${wtFmt(info.tare)} pallet. <span style="color:var(--dm)">Enter a max weight to check it.</span>`;
+    out.innerHTML = html; return;
+  }
+  const byW = Math.max(0, Math.floor((lim - info.tare) / layerWt + 1e-9));
+  const fin = Math.min(byW, info.HI);
+  const ctl = byW < info.HI ? 'weight' : byW > info.HI ? 'height' : 'both (tie)';
+  const finWt = fin*layerWt + info.tare;
+  const curWt = info.HI*layerWt + info.tare;
+  html += `<br>${hLabel} <b>${info.HI}</b> layers · Weight allows <b>${byW}</b> layers<br>`;
+  html += `→ <b style="color:var(--go)">${fin} layers</b>, ${fin*info.TI} cases, ${wtFmt(finWt)} · limited by <b>${ctl}</b>`;
+  const over = curWt - lim;
+  html += over > 0.005
+    ? `<br><span style="color:#e85555">Current pallet (${info.HI} layers, ${wtFmt(curWt)}) is OVER by ${wtFmt(over)}</span>`
+    : `<br><span style="color:#2ecc71">Current pallet (${info.HI} layers, ${wtFmt(curWt)}) is within the limit</span>`;
+  out.innerHTML = html;
 }
 
 // ── Payload: how heavy is this load, and how many pallets can it carry? ──
