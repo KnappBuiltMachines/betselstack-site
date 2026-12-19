@@ -267,6 +267,69 @@
         '<line x1="' + (80 + d + 6) + '" y1="' + (base - h1 - 8) + '" x2="' + (180 + d + 20) + '" y2="' + (base - h1 - 8) + '" stroke="' + RD + '" stroke-dasharray="4 3"/>');
     },
   };
+  // ── visuals for Heavy Hitter and Light and Bulky ──
+  VIS["can-pack"] = function (p) {
+    var map = { 12: [4, 3], 18: [6, 3], 24: [6, 4] }, g = map[p.count] || [6, 4];
+    var d = Math.min(30, 240 / g[0]), w = g[0] * d + 10, h = g[1] * d + 10, x = (320 - w) / 2, y = 34, out = "";
+    out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="' + BOX + '" fill-opacity=".25" stroke="' + BOX + '" stroke-width="2"/>';
+    for (var i = 0; i < g[0]; i++) for (var j = 0; j < g[1]; j++) {
+      var cx = x + 5 + d / 2 + i * d, cy = y + 5 + d / 2 + j * d;
+      out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (d / 2 - 1.5) + '" fill="#b9c4cc" stroke="#e5edf2"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (d / 5) + '" fill="none" stroke="#8a969e"/>';
+    }
+    out += '<rect x="' + (x - 4) + '" y="' + (y - 4) + '" width="' + (w + 8) + '" height="' + (h + 8) + '" rx="8" fill="none" stroke="#7ac8ff" stroke-dasharray="5 4"/>';
+    return svg(320, y + h + 40, t(160, 18, (p.count || "") + " cans in a tray, shrink-wrapped (top view)", { s: 12 }) + out +
+      t(160, y + h + 26, "tray = gold   ·   shrink film = blue dashes", { c: "#aaa", s: 10 }));
+  };
+  VIS["can-change"] = function () {
+    var base = 170, s2 = 20;
+    function can(x, h, label, c) {
+      var w = 2.6 * s2;
+      return '<rect x="' + x + '" y="' + (base - h) + '" width="' + w + '" height="' + h + '" rx="5" fill="#b9c4cc" fill-opacity=".35" stroke="' + c + '"/>' +
+        '<rect x="' + (x + 3) + '" y="' + (base - h - 4) + '" width="' + (w - 6) + '" height="5" rx="2" fill="' + c + '"/>' + t(x + w / 2, base + 16, label);
+    }
+    return svg(320, 196, t(160, 16, "Same diameter, taller and heavier", { s: 12 }) + can(70, 4.83 * s2, "12 oz · 4.83 in", "#cfe6f0") + can(190, 6.2 * s2, "16 oz · 6.2 in", GOLD));
+  };
+  VIS["carton-orient"] = function (p) {
+    var sc = 9, L = (p.cL || 7.6) * sc, W = (p.cW || 2.5) * sc, H = (p.cH || 11) * sc, base = 150, out = "";
+    out += '<rect x="40" y="' + (base - H) + '" width="' + L + '" height="' + H + '" fill="' + BOX + '" fill-opacity=".45" stroke="' + BOX + '"/>' + t(40 + L / 2, base + 16, "Upright", { b: 1 });
+    out += '<path d="M' + (40 + L / 2) + " " + (base - H - 14) + " v10 m-5 -5 l5 5 l5 -5" + '" stroke="' + GN + '" fill="none" stroke-width="2"/>';
+    out += '<rect x="190" y="' + (base - W) + '" width="' + H + '" height="' + W + '" fill="' + BOX + '" fill-opacity=".45" stroke="' + BOX + '"/>' + t(190 + H / 2, base + 16, "Lying flat", { b: 1 });
+    out += t(160, base + 34, "Which way do the panels carry the stack?", { c: GOLD, s: 11 });
+    return svg(320, base + 44, t(160, 16, "Cereal carton, two ways", { s: 12 }) + out);
+  };
+  VIS["double-stack"] = function (p, k) {
+    var top = 30, bot = 190, scale = (bot - top) / ((p.usableH || 110) + 4), out = "";
+    var ph = k.loadH ? k.loadH * scale : 70;
+    out += '<rect x="60" y="' + top + '" width="200" height="' + (bot - top) + '" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
+    var clrY = bot - ((p.usableH || 110) - 2) * scale;
+    out += '<line x1="60" y1="' + clrY + '" x2="260" y2="' + clrY + '" stroke="' + RD + '" stroke-dasharray="5 4"/>' + t(262, clrY + 4, "2 in", { a: "start", c: RD, s: 10 });
+    for (var i = 0; i < 2; i++) {
+      var y0 = bot - (i + 1) * ph;
+      out += '<rect x="110" y="' + (y0 + ph - 6) + '" width="100" height="6" fill="' + WOOD + '" fill-opacity=".7"/>';
+      out += '<rect x="112" y="' + y0 + '" width="96" height="' + (ph - 6) + '" fill="' + BOX + '" fill-opacity=".35" stroke="' + BOX + '"/>';
+    }
+    out += t(160, top - 8, "Trailer: usable inside height " + (p.usableH || "") + " in", { s: 11 });
+    return svg(320, 206, out + t(40, (top + bot) / 2, "?", { c: GOLD, s: 22, b: 1 }));
+  };
+  VIS["compression-column"] = function () {
+    var out = "", x = 120, w = 80, h = 22, base = 196;
+    out += '<rect x="' + x + '" y="20" width="' + w + '" height="40" fill="#7ac8ff" fill-opacity=".18" stroke="#7ac8ff"/>' + t(x + w / 2, 44, "top pallet", { c: "#7ac8ff" });
+    out += '<rect x="' + (x - 6) + '" y="60" width="' + (w + 12) + '" height="6" fill="' + WOOD + '" fill-opacity=".7"/>';
+    for (var i = 0; i < 5; i++) {
+      var y = base - (i + 1) * h, bottom = i === 0;
+      out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + (h - 2) + '" fill="' + (bottom ? RD : BOX) + '" fill-opacity="' + (bottom ? ".35" : ".3") + '" stroke="' + (bottom ? RD : BOX) + '"/>';
+    }
+    for (var a = 0; a < 3; a++) out += '<path d="M' + (x + 14 + a * 26) + ' 72 v' + (base - 2 * h - 76) + ' m-5 -6 l5 6 l5 -6" stroke="' + GOLD + '" fill="none" stroke-width="2"/>';
+    out += t(x + w + 10, base - h / 2 + 4, "bottom case", { a: "start", c: RD });
+    return svg(320, 206, out);
+  };
+  VIS["humidity"] = function (p) {
+    var loss = p.humid || 0.4, full = 220, out = "";
+    out += '<rect x="50" y="50" width="' + full + '" height="26" rx="4" fill="' + GN + '" fill-opacity=".35" stroke="' + GN + '"/>' + t(55, 68, "Dry strength (BCT)", { a: "start", s: 11 });
+    out += '<rect x="50" y="100" width="' + full * (1 - loss) + '" height="26" rx="4" fill="' + RD + '" fill-opacity=".35" stroke="' + RD + '"/>' + t(55, 118, "Humid summer: −" + Math.round(loss * 100) + "%", { a: "start", s: 11 });
+    return svg(320, 150, t(160, 24, "Corrugated loses strength in humid air", { s: 12 }) + out);
+  };
+
   function visual(key, p, k, done) {
     try { return VIS[key] ? '<div class="vis">' + VIS[key](p, k || {}, done) + "</div>" : ""; } catch (e) { return ""; }
   }
@@ -301,7 +364,7 @@
   }
   function labReport(r, test) {
     if (!r) return "";
-    var h = '<div class="lab"><div class="lh"><span>LAB REPORT · ' + esc(test || "ISTA 3E") + '</span><span style="color:' + (r.pass ? GN : RD) + '">' + (r.pass ? "PASSED" : "FAILED") + "</span></div>";
+    var h = '<div class="lab"><div class="lh"><span>LAB REPORT · ' + esc(r.testName || test || "ISTA 3E") + '</span><span style="color:' + (r.pass ? GN : RD) + '">' + (r.pass ? "PASSED" : "FAILED") + "</span></div>";
     h += r.tests.map(function (t) {
       return '<div class="tr"><span class="ic ' + (t.pass ? "p" : "f") + '">' + (t.pass ? "PASS" : "FAIL") + "</span><div><b>" + esc(t.name) + "</b><br>" + esc(t.note) + "</div></div>";
     }).join("");
@@ -704,7 +767,7 @@
         '<small>' + (s.attempts ? "Attempts: " + s.attempts + (s.best != null ? " · best " + s.best + "/" + s.maxScore : "") : "Not started") + "</small></div></div>" +
         '<button class="btn' + (s.attempts ? " g" : "") + '" style="margin-top:-2px" data-do="start" data-v="' + esc(s.id) + '">' + (s.attempts ? "Start again with new numbers" : "Start") + "</button>";
     });
-    h += '<div class="card" style="color:#aaa;font-size:13px">More scenarios are on the way: export pallets, club stores, produce, double-stacking and damage claims.</div>';
+    h += '<div class="card" style="color:#aaa;font-size:13px">More scenarios are on the way: export pallets, club stores, produce, cost reduction and damage claims.</div>';
     if ((o.runs || []).length) {
       h += '<div class="lbl">Your history</div><table class="hist"><tr><th>Scenario</th><th>Date</th><th>Score</th><th></th></tr>';
       o.runs.forEach(function (r) {
