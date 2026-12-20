@@ -510,6 +510,19 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
           <input type="radio" name="trkType" value="48trailer"  onchange="trkSelectType(this.value)" style="accent-color:var(--go);"/>
           <span>48' Trailer — 576×96×110"</span>
         </label>
+        <span style="font-size:11px;color:var(--dm);letter-spacing:1px;margin-top:4px;">OCEAN CONTAINERS (inside)</span>
+        <label style="font-size:13px;color:#ccc;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="radio" name="trkType" value="20ft"       onchange="trkSelectType(this.value)" style="accent-color:var(--go);"/>
+          <span>20' Container — 232×92.5×94"</span>
+        </label>
+        <label style="font-size:13px;color:#ccc;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="radio" name="trkType" value="40ft"       onchange="trkSelectType(this.value)" style="accent-color:var(--go);"/>
+          <span>40' Container — 473×92.5×94"</span>
+        </label>
+        <label style="font-size:13px;color:#ccc;display:flex;align-items:center;gap:5px;cursor:pointer;">
+          <input type="radio" name="trkType" value="40hc"       onchange="trkSelectType(this.value)" style="accent-color:var(--go);"/>
+          <span>40' High Cube — 473×92.5×105"</span>
+        </label>
         <label style="font-size:13px;color:#ccc;display:flex;align-items:center;gap:5px;cursor:pointer;">
           <input type="radio" name="trkType" value="custom"     onchange="trkSelectType(this.value)" style="accent-color:var(--go);"/>
           <span>Custom — L×W×H</span>
@@ -544,7 +557,9 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
           <option value="auto">Auto (most pallets)</option>
           <option value="straight">Standard: long side along the trailer</option>
           <option value="turned">Turned: long side across the trailer</option>
+          <option value="mixed">Mixed lanes: one lane each way (containers)</option>
         </select>
+        <span id="trkGapNote" style="font-size:10px;color:var(--dm);max-width:180px;"></span>
       </div>
     </div>
   </div>
@@ -4685,7 +4700,7 @@ function _doPDF(){
   // Floor utilization: share of the trailer floor covered by pallet footprints
   const _pk=PALLETS[ST.palletKey];
   const truckEff = trkLastResult.totalPallets>0
-    ? r2(Math.min(100,(trkLastResult.palCols||0)*(trkLastResult.palRows||0)*_pk.w*_pk.l/(TRK.dims.L*TRK.dims.W)*100)) : 0;
+    ? r2(Math.min(100,(trkLastResult.floorPositions||((trkLastResult.palCols||0)*(trkLastResult.palRows||0)))*_pk.w*_pk.l/(TRK.dims.L*TRK.dims.W)*100)) : 0;
   const tRows2=[
     ['Truck Type',         D.truckType],
     ['Pallets per Truck',  String(D.palletsPerTruck)],
@@ -5779,6 +5794,11 @@ const TRK_PRESETS = {
   '53reefer':   {label:"53' Reefer",   L:630, W:93,  H:100},
   '53dry':      {label:"53' Dry Van",  L:636, W:96,  H:110},
   '48trailer':  {label:"48' Trailer",  L:576, W:96,  H:110},
+  // Ocean containers: inside dimensions. gap = loading clearance between
+  // pallets along the length (forklift loading through the doors).
+  '20ft':       {label:"20' Container",            L:232, W:92.5, H:94,  container:true, gap:0.5},
+  '40ft':       {label:"40' Container",            L:473, W:92.5, H:94,  container:true, gap:0.5},
+  '40hc':       {label:"40' High Cube Container",  L:473, W:92.5, H:105, container:true, gap:0.5},
   'custom':     {label:'Custom',       L:636, W:96,  H:110},
 };
 
@@ -5787,7 +5807,7 @@ let TRK = {
   orb:{dn:false,lx:0,ly:0,theta:0.5,phi:0.30,r:200},
   type:'53reefer',  // selected preset key
   stacks:1,         // 1 | 2 | 3
-  palOrient:'auto', // 'auto' (most pallets) | 'straight' (long side along trailer) | 'turned' (long side across)
+  palOrient:'auto', // 'auto' (most pallets) | 'straight' (long side along) | 'turned' (long side across) | 'mixed' (lanes each way)
   dims:{L:630,W:93,H:100},  // current trailer dims (inches)
   payloadLb:'',     // max payload for the load, stored in lbs ('' = not set)
   onLoad:null,      // pallets on this load (null = fill every position)
@@ -5950,7 +5970,7 @@ function trkOnePalletH(){
 }
 
 function trkSetOrient(v){
-  TRK.palOrient = (v==='straight'||v==='turned') ? v : 'auto';
+  TRK.palOrient = (v==='straight'||v==='turned'||v==='mixed') ? v : 'auto';
   const sel = document.getElementById('trkOrientSel'); if(sel) sel.value = TRK.palOrient;
   if(ST.stats) trkGenerate(); else trkPayloadUpdate();
 }
@@ -6050,60 +6070,86 @@ function trkGenerate(){
   const pW=pal.w, pL=pal.l, pH=pal.h;
   const onePalUnitH = pH + caseH * ST.layers;
 
-  // ── ORIENTATION SELECTION
-  // Try both orientations and pick the one that:
-  //   a) fits more pallets, OR
-  //   b) achieves better symmetry (even cols/rows)
-  const tryOrientation = (floorW, floorL) => {
-    const cols = Math.floor(tW / floorW);
-    const rows = Math.floor(tL / floorL);
-    const bW = cols * floorW;
-    const bL = rows * floorL;
-    const mW = (tW - bW) / 2;   // margin each side — width
-    const mL = (tL - bL) / 2;   // margin each side — length
-    const count = cols * rows;
-    // Symmetry score: penalise odd cols (asymmetric halves) less than bad fit
-    const symScore = (cols % 2 === 0 ? 1 : 0) + (rows % 2 === 0 ? 0.5 : 0);
-    return { cols, rows, bW, bL, mW, mL, count, symScore, floorW, floorL };
+  // ── LAYOUT
+  // Pallets sit in lanes that run along the trailer. A lane is "standard"
+  // (pallet's short side across, long side along) or "turned" (long side
+  // across). Uniform loads use one kind of lane; "mixed" uses some of each,
+  // the way forwarders load containers (e.g. 20 US pallets in a 40').
+  const _preset = TRK_PRESETS[TRK.type] || {};
+  const gapL = _preset.gap || 0;                      // clearance between pallets along the length
+  const shortS = Math.min(pW,pL), longS = Math.max(pW,pL);
+  const fitN = (len, step) => Math.max(0, Math.floor((len + gapL + 1e-9) / (step + gapL)));
+  const buildLayout = (nTurn, nStd, kind) => {
+    const lanes = [];
+    for(let i=0;i<nTurn;i++) lanes.push({across:longS, along:shortS, turned:true});
+    for(let i=0;i<nStd;i++)  lanes.push({across:shortS, along:longS, turned:false});
+    const bW = lanes.reduce((a,l)=>a+l.across,0);
+    if(!lanes.length || bW > tW + 1e-9) return null;
+    let y = (tW - bW)/2, count = 0, bL = 0, minX = tL;
+    const pallets = [];
+    lanes.forEach((ln, li)=>{
+      ln.n = fitN(tL, ln.along);
+      ln.len = ln.n>0 ? ln.n*ln.along + (ln.n-1)*gapL : 0;
+      ln.y = y;
+      // pallet's own w axis runs along the trailer?
+      ln.alongIsW = (ln.along === pW && ln.across === pL && pW !== pL);
+      const x0 = (tL - ln.len)/2;
+      minX = Math.min(minX, x0);
+      for(let j=0;j<ln.n;j++) pallets.push({x:x0 + j*(ln.along+gapL), y, along:ln.along, across:ln.across, alongIsW:ln.alongIsW, lane:li});
+      count += ln.n; bL = Math.max(bL, ln.len); y += ln.across;
+    });
+    // Number pallets front to back, then across
+    pallets.sort((a,b)=> (a.x - b.x) || (a.y - b.y));
+    const symScore = (lanes.length % 2 === 0 ? 1 : 0);
+    return {kind, lanes, pallets, count, bW, bL, mW:(tW-bW)/2, mL:minX, symScore, nTurn, nStd};
   };
-
-  const o0  = tryOrientation(pW, pL);   // standard: 48 across W, 40 along L
-  const o90 = tryOrientation(pL, pW);   // rotated:  40 across W, 48 along L
-
-  // Choose orientation: more pallets wins; tie-break by symmetry score.
-  // "Standard" keeps the pallet's long side along the trailer (the usual
-  // 26-position load); "Turned" puts it across.
+  const L_std  = buildLayout(0, Math.floor(tW/shortS), 'straight');
+  const L_turn = buildLayout(Math.floor(tW/longS), 0, 'turned');
+  let L_mix = null;
+  for(let t=1; t*longS + shortS <= tW + 1e-9; t++){
+    const c = buildLayout(t, Math.floor((tW - t*longS)/shortS + 1e-9), 'mixed');
+    if(c && (!L_mix || c.count > L_mix.count)) L_mix = c;
+  }
+  const _ok = l => l && l.count > 0;
   let best;
-  const _straight = o0.floorW <= o90.floorW ? o0 : o90;   // narrow side across the trailer
-  const _turned   = _straight === o0 ? o90 : o0;
-  if(TRK.palOrient === 'straight' && _straight.count > 0) best = _straight;
-  else if(TRK.palOrient === 'turned' && _turned.count > 0) best = _turned;
-  else if(o0.count > o90.count) best = o0;
-  else if(o90.count > o0.count) best = o90;
-  else best = o0.symScore >= o90.symScore ? o0 : o90;
-
-  const {cols:palCols, rows:palRows, bW:blockW, bL:blockL,
-         mW:marginW, mL:marginL, floorW:palFloorW, floorL:palFloorL} = best;
-  palRotated_last = (best === o90);
-
-  // ── BOUNDARY VALIDATION — hard reject if any pallet exits trailer
-  if(blockW > tW + 0.001 || blockL > tL + 0.001){
+  if(TRK.palOrient==='straight' && _ok(L_std)) best = L_std;
+  else if(TRK.palOrient==='turned' && _ok(L_turn)) best = L_turn;
+  else if(TRK.palOrient==='mixed' && _ok(L_mix)) best = L_mix;
+  else {
+    // Auto: most pallets. Mixed lanes are considered for ocean containers.
+    const cands = [L_std, L_turn].concat(_preset.container ? [L_mix] : []).filter(_ok);
+    best = cands.reduce((m,c)=> !m || c.count > m.count || (c.count===m.count && c.symScore > m.symScore) ? c : m, null);
+  }
+  { const gn=document.getElementById('trkGapNote');
+    if(gn) gn.textContent = gapL>0 ? `Containers: ${gapL}" loading clearance between pallets along the length.` : ''; }
+  if(!best){
     const st=document.getElementById('trkStats');
     if(st) st.innerHTML='<span style="color:#c0392b">⚠ Pallets do not fit in this trailer</span>';
+    trkLastResult = {totalPallets:0, palCols:0, palRows:0};
     return;
   }
 
-  // ── CENTRE-OF-MASS CHECK
-  // With symmetric layout, CoM should be exactly at trailer centre.
-  // Compute centroid of pallet block and verify within 5% tolerance.
-  const comX = marginL + blockL/2;   // should equal tL/2
-  const comY = marginW + blockW/2;   // should equal tW/2
+  const layout = best;
+  const blockW = layout.bW, blockL = layout.bL, marginW = layout.mW, marginL = layout.mL;
+  const palCols = layout.lanes.length;
+  const palRows = Math.max(...layout.lanes.map(l=>l.n));
+  palRotated_last = layout.lanes.length ? layout.lanes[0].alongIsW : false;
+
+  // ── CENTRE-OF-MASS CHECK (centroid of the pallet footprints)
+  let _cx=0,_cy=0;
+  layout.pallets.forEach(q=>{ _cx += q.x + q.along/2; _cy += q.y + q.across/2; });
+  const comX = layout.count ? _cx/layout.count : tL/2;
+  const comY = layout.count ? _cy/layout.count : tW/2;
   const comErrL = Math.abs(comX - tL/2) / tL;
   const comErrW = Math.abs(comY - tW/2) / tW;
   const balanced = comErrL < 0.05 && comErrW < 0.05;
 
-  const totalPallets = palCols * palRows * nStacks;
-  trkLastResult = { totalPallets, palCols, palRows };
+  const floorPositions = layout.count;
+  const totalPallets = floorPositions * nStacks;
+  const laneDesc = layout.kind==='mixed'
+    ? `${layout.lanes.length} lanes (${layout.lanes.map(l=>l.n+(l.turned?' turned':' standard')).join(' + ')})`
+    : `${palRows} rows × ${palCols} cols`;
+  trkLastResult = { totalPallets, palCols, palRows, floorPositions, kind: layout.kind, laneDesc };
 
   // ── UNIT DISPLAY
   const UD = v => ST.isMetric ? r2(v*25.4) : v;
@@ -6255,7 +6301,7 @@ function trkGenerate(){
     ? `✓ BALANCED  CoM: ±${r2(Math.max(comErrL,comErrW)*100)}%`
     : `⚠ CHECK BALANCE`;
   drawTitle(
-    `TOP VIEW  L:${UD(tL)}${UL()} × W:${UD(tW)}${UL()}  |  ${totalPallets} pallets  |  ${palCols} cols × ${palRows} rows`,
+    `TOP VIEW  L:${UD(tL)}${UL()} × W:${UD(tW)}${UL()}  |  ${totalPallets} pallets  |  ${layout.kind==='mixed' ? layout.lanes.length+' lanes, mixed' : palCols+' cols × '+palRows+' rows'}`,
     tvX, PAD, tvW, balBadge
   );
   drawTrailer(tvX, tvCY, tvW, tvH);
@@ -6268,31 +6314,29 @@ function trkGenerate(){
 
   // Grid lines at pallet boundaries
   ctx.strokeStyle = C_GRID; ctx.lineWidth=0.5; ctx.setLineDash([3,3]);
-  for(let r=0;r<=palRows;r++){
-    const gx=tvX+(marginL+r*palFloorL)*scaleTop;
-    ctx.beginPath();ctx.moveTo(gx,tvCY);ctx.lineTo(gx,tvCY+tvH);ctx.stroke();
-  }
-  for(let c=0;c<=palCols;c++){
-    const gy=tvCY+(marginW+c*palFloorW)*scaleTop;
+  layout.lanes.forEach(ln=>{
+    const gy=tvCY+ln.y*scaleTop;
     ctx.beginPath();ctx.moveTo(tvX,gy);ctx.lineTo(tvX+tvW,gy);ctx.stroke();
-  }
+    const gy2=tvCY+(ln.y+ln.across)*scaleTop;
+    ctx.beginPath();ctx.moveTo(tvX,gy2);ctx.lineTo(tvX+tvW,gy2);ctx.stroke();
+  });
   ctx.setLineDash([]);
 
   // Pallet footprints — generic pallet graphic with centred blue unit load
-  for(let row=0;row<palRows;row++){
-    for(let col=0;col<palCols;col++){
-      const px=tvX+(marginL+row*palFloorL)*scaleTop;
-      const py=tvCY+(marginW+col*palFloorW)*scaleTop;
-      const pw=palFloorL*scaleTop;
-      const ph=palFloorW*scaleTop;
+  const _posUsed = Math.ceil(trkLoadedPallets()/Math.max(1,nStacks));
+  layout.pallets.forEach((Q, _qi)=>{
+    {
+      const px=tvX+Q.x*scaleTop;
+      const py=tvCY+Q.y*scaleTop;
+      const pw=Q.along*scaleTop;
+      const ph=Q.across*scaleTop;
 
       // Positions past "Pallets on load" are drawn empty
-      const _posNum = row*palCols+col+1;
-      const _posUsed = Math.ceil(trkLoadedPallets()/Math.max(1,nStacks));
+      const _posNum = _qi+1;
       if(TRK.onLoad>0 && _posNum>_posUsed){
         ctx.save(); ctx.setLineDash([4,3]); ctx.strokeStyle='rgba(122,200,255,.45)'; ctx.lineWidth=1;
         ctx.strokeRect(px+1.5,py+1.5,pw-3,ph-3); ctx.restore();
-        continue;
+        return;
       }
 
       // ── Pallet deck with wood-slat pattern ──
@@ -6313,7 +6357,7 @@ function trkGenerate(){
       // ── Unit load: the real Layer A pattern, drawn case-for-case ──
       if(_trkLayer && _trkLayer.length){
         // Pallet axis that runs along the trailer length
-        const alongIsW = !!palRotated_last;
+        const alongIsW = !!Q.alongIsW;
         const palAlong = alongIsW ? palDims.w : palDims.l;
         const palAcross = alongIsW ? palDims.l : palDims.w;
         const s2 = scaleTop;
@@ -6334,7 +6378,7 @@ function trkGenerate(){
       }
 
       // Pallet number
-      const palNum = row*palCols+col+1;
+      const palNum = _posNum;
       const nf=Math.max(7,Math.min(11,pw/7));
       ctx.font=`700 ${nf}px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`;
       ctx.textAlign='center'; ctx.textBaseline='middle';
@@ -6343,7 +6387,7 @@ function trkGenerate(){
       ctx.fillStyle='#ffffff';
       ctx.fillText(palNum, px+pw/2, py+ph/2+0.5);
     }
-  }
+  });
 
   // Trailer outline on top
   ctx.strokeStyle=C_WALL; ctx.lineWidth=2; ctx.strokeRect(tvX,tvCY,tvW,tvH);
@@ -6383,10 +6427,10 @@ function trkGenerate(){
 
   // Pallets in end view (each column, all tiers)
   for(let tier=0;tier<nStacks;tier++){
-    for(let col=0;col<palCols;col++){
-      const ex=evX+(marginW+col*palFloorW)*scaleEnd;
+    for(const _ln of layout.lanes){
+      const ex=evX+_ln.y*scaleEnd;
       const ey=evCY+evTH-(tier+1)*onePalUnitH*scaleEnd;
-      const ew=palFloorW*scaleEnd;
+      const ew=_ln.across*scaleEnd;
       // Pallet deck
       drawPalRect(ex+0.5,ey+0.5+(caseH*ST.layers*scaleEnd),Math.max(ew-1,1),Math.max(pH*scaleEnd,2),tier);
       // Case block, with a line at every layer
@@ -6412,9 +6456,9 @@ function trkGenerate(){
   const st=document.getElementById('trkStats');
   if(st) st.innerHTML=
     `<b style="color:var(--go)">${totalPallets}</b> pallets &nbsp;·&nbsp;`+
-    `${palRows} rows × ${palCols} cols`+
+    `${laneDesc}`+
     (nStacks>1?` × ${nStacks} tiers (${stackLabel})`:` (${stackLabel})`)+
-    ` &nbsp;·&nbsp; ${palRotated_last?'W':'L'}∥Trailer`+
+    (layout.kind==='mixed' ? '' : ` &nbsp;·&nbsp; ${palRotated_last?'W':'L'}∥Trailer`)+
     ` &nbsp;·&nbsp; Floor: ${UD(r2(blockL))}×${UD(r2(blockW))}${UL()}`+
     (mLd>0?` margin ${UD(mLd)}${UL()} ends`:'')+
     (mWd>0?` / ${UD(mWd)}${UL()} sides`:'')+

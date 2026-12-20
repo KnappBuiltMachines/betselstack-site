@@ -337,20 +337,27 @@
   // ── visuals for Scenarios 4–10 ──
   VIS["pallet-footprint-eur"] = function (p, k, d) { return VIS["pallet-footprint"](p, k, d, [47.24, 31.5]); };
   VIS["pallet-footprint-half"] = function (p, k, d) { return VIS["pallet-footprint"](p, k, d, [48, 20]); };
+  // 40' High Cube, to scale: one turned lane + one standard lane, laid out
+  // the same way the builder's TRUCK view does it (0.5 in loading clearance).
   VIS["container"] = function () {
-    var x = 16, y = 44, L = 288, W = 56, out = "";
-    function row(y0, n, pw, label, col) {
-      var o = '<rect x="' + x + '" y="' + y0 + '" width="' + L + '" height="' + W + '" rx="3" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
-      var per = Math.ceil(n / 2);
-      for (var i = 0; i < n; i++) {
-        var c = Math.floor(i / 2), r = i % 2;
-        o += '<rect x="' + (x + 3 + c * pw) + '" y="' + (y0 + 3 + r * (W - 6) / 2) + '" width="' + (pw - 2) + '" height="' + ((W - 6) / 2 - 2) + '" rx="2" fill="' + col + '" fill-opacity=".45" stroke="' + col + '"/>';
-      }
-      return o + t(160, y0 + W + 14, label, { c: "#bbb", s: 11 });
+    var L = 473, W = 92.5, gap = 0.5, sc = 288 / L, x = 16, out = "";
+    function load(y0, a, b, label, col) {
+      var long = Math.max(a, b), short = Math.min(a, b);
+      var lanes = [{ across: long, along: short }, { across: short, along: long }];
+      var o = '<rect x="' + x + '" y="' + y0 + '" width="' + L * sc + '" height="' + W * sc + '" rx="2" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
+      var yy = (W - long - short) / 2, total = 0;
+      lanes.forEach(function (ln) {
+        var n = Math.floor((L + gap) / (ln.along + gap)), len = n * ln.along + (n - 1) * gap, x0 = (L - len) / 2;
+        for (var i = 0; i < n; i++)
+          o += '<rect x="' + (x + (x0 + i * (ln.along + gap)) * sc + 0.5) + '" y="' + (y0 + yy * sc + 0.5) + '" width="' + (ln.along * sc - 1) + '" height="' + (ln.across * sc - 1) + '" rx="1.5" fill="' + col + '" fill-opacity=".45" stroke="' + col + '"/>';
+        total += n; yy += ln.across;
+      });
+      return o + t(160, y0 + W * sc + 15, total + " " + label, { c: "#bbb", s: 11 });
     }
-    out += row(y, 20, (L - 6) / 10, "20 US pallets (48 × 40)", BOX);
-    out += row(y + W + 30, 24, (L - 6) / 12, "24 EUR pallets (1200 × 800 mm)", "#7ac8ff");
-    return svg(320, y + 2 * W + 52, t(160, 20, "40 ft container, top view", { s: 12 }) + out);
+    var h = W * sc;
+    out += load(40, 48, 40, "US pallets (48 × 40): 1 lane turned + 1 standard", BOX);
+    out += load(40 + h + 32, 47.24, 31.5, "EUR pallets (1200 × 800 mm): mixed the same way", "#7ac8ff");
+    return svg(320, 40 + 2 * h + 52, t(160, 20, "40 ft High Cube, top view (473 × 92.5 in)", { s: 12 }) + out);
   };
   VIS["cost-bars"] = function () {
     // Bars stack upward from the base; the base sits low enough that the
@@ -656,7 +663,8 @@
       _restoreKBM(ws);
       // Workspaces saved before the pallet-direction setting existed: load
       // pallets the standard way, as the scenarios assume (26 positions).
-      if (!(ws.truck && ws.truck.palOrient) && typeof trkSetOrient === "function") trkSetOrient("straight");
+      if (!(ws.truck && ws.truck.palOrient) && typeof trkSetOrient === "function")
+        trkSetOrient((S.run && S.run.builderSetup && S.run.builderSetup.palOrient) || "straight");
       WS.last = JSON.stringify(ws);
       return true;
     } catch (e) { return false; }
