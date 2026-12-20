@@ -206,7 +206,7 @@
       var cb = k.caseBox || (p.cL ? { L: p.cL, W: p.cW, H: p.cH } : null);
       var out = pallet(x, y, w, h) + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="none" stroke="' + GN + '" stroke-dasharray="5 4" stroke-width="2"/>';
       if (cb) {
-        out += '<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="' + cb.L * s + '" height="' + cb.W * s + '" fill="' + BOX + '" fill-opacity=".5" stroke="' + BOX + '"/>';
+        out += '<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="' + cb.L * s + '" height="' + cb.W * s + '" fill="#c9a56a" stroke="' + BOX + '" stroke-width="1.5"/>';
         out += t(x + 8 + (cb.L * s) / 2, y + 12 + (cb.W * s) / 2, "1 case", { c: "#111", s: 11, b: 1 });
       }
       out += t(x + w / 2, y + h + 16, fmt(dims[0]) + " in") + t(x - 8, y + h / 2 + 4, fmt(dims[1]) + " in", { a: "end" });
@@ -353,7 +353,9 @@
     return svg(320, y + 2 * W + 52, t(160, 20, "40 ft container, top view", { s: 12 }) + out);
   };
   VIS["cost-bars"] = function () {
-    var out = "", base = 150, items = [["freight", 90, BOX], ["pallets", 40, WOOD], ["wrap", 22, "#7ac8ff"], ["packaging", 55, GN]];
+    // Bars stack upward from the base; the base sits low enough that the
+    // stack (164 px) stays clear of the title.
+    var out = "", base = 210, items = [["freight", 70, BOX], ["pallets", 34, WOOD], ["wrap", 22, "#7ac8ff"], ["packaging", 38, GN]];
     var y = base, x = 120;
     items.forEach(function (it) { y -= it[1]; out += '<rect x="' + x + '" y="' + y + '" width="80" height="' + it[1] + '" fill="' + it[2] + '" fill-opacity=".45" stroke="' + it[2] + '"/>' + t(x + 90, y + it[1] / 2 + 4, it[0], { a: "start", s: 11 }); });
     out += '<line x1="100" y1="' + base + '" x2="230" y2="' + base + '" stroke="' + LINE + '" stroke-width="2"/>';
@@ -390,7 +392,7 @@
     var base = 190, out = "";
     out += '<g transform="rotate(-14 210 ' + base + ')"><rect x="150" y="' + (base - 8) + '" width="60" height="8" fill="' + WOOD + '" fill-opacity=".7"/><rect x="152" y="' + (base - 150) + '" width="56" height="142" fill="' + BOX + '" fill-opacity=".4" stroke="' + BOX + '"/><circle cx="180" cy="' + (base - 70) + '" r="5" fill="' + RD + '"/></g>';
     out += '<line x1="210" y1="' + base + '" x2="210" y2="' + (base - 120) + '" stroke="' + LINE + '" stroke-dasharray="4 4"/>';
-    out += t(80, base - 70, "CG", { c: RD, b: 1 }) + t(80, base - 54, "tips when it passes", { s: 10, c: "#aaa" }) + t(80, base - 42, "the base edge", { s: 10, c: "#aaa" });
+    out += t(80, base - 70, "CG", { c: RD, b: 1 }) + t(80, base - 52, "tips when it passes", { s: 10, c: "#aaa" }) + t(80, base - 37, "the base edge", { s: 10, c: "#aaa" });
     out += '<line x1="20" y1="' + base + '" x2="300" y2="' + base + '" stroke="' + LINE + '" stroke-width="2"/>';
     return svg(320, base + 14, t(160, 18, "Narrow base, tall load", { s: 12 }) + out);
   };
@@ -408,7 +410,7 @@
     var st = { 10: 0.75, 30: 0.65, 60: 0.58, 90: 0.5 }[p.days], hu = { 70: 0.8, 80: 0.65, 90: 0.45 }[p.rh], ol = { 0.5: 0.85, 1: 0.65 }[p.oh];
     if (!st || !hu || !ol) return "";
     var rows = [["Lab BCT", 1, ""], ["Storage", st, p.days + " days"], ["Humidity", hu, p.rh + "% RH"], ["Interlock", 0.55, "stacking"], ["Overhang", ol, p.oh + " in"]];
-    var x = 92, full = 196, y = 34, h = 22, gap = 8, v = 1, out = "";
+    var x = 84, full = 160, y = 34, h = 22, gap = 8, v = 1, out = "";
     rows.forEach(function (r, i) {
       v *= r[1];
       var w = Math.max(3, full * v), yy = y + i * (h + gap);

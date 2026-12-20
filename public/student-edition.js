@@ -93,7 +93,24 @@
     return ns.jsPDF === Wrapped;
   }
 
+  // "STUDENT VERSION" label next to the builder's title (builder page only).
+  function badge() {
+    var h1 = document.querySelector("#hdr h1");
+    if (!h1 || document.getElementById("bsStudentBadge")) return;
+    var b = document.createElement("span");
+    b.id = "bsStudentBadge";
+    b.textContent = "STUDENT VERSION";
+    b.setAttribute("style",
+      "display:inline-block;vertical-align:middle;margin-left:14px;padding:3px 10px 2px;" +
+      "border:1.5px solid #5ec97a;border-radius:4px;color:#5ec97a;background:rgba(94,201,122,.12);" +
+      "font-family:'Share Tech Mono',monospace;font-size:13px;font-weight:400;letter-spacing:2px;" +
+      "text-shadow:none;line-height:1.3;white-space:nowrap;position:relative;top:-2px;");
+    h1.appendChild(b);
+  }
+
   window.BSStudentEdition = { stamp: stamp, patch: patch };
   window.BS_STUDENT_EDITION = true;
   patch();
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", badge);
+  else badge();
 })();
