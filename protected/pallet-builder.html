@@ -539,6 +539,12 @@ tr:hover td{background:rgba(255,255,255,.04);cursor:pointer;}
           <button id="trkSt3" onclick="trkSetStack(3)" style="background:#333333;color:#aaaaaa;border:1px solid var(--bd);border-radius:3px;padding:3px 10px;font-size:13px;font-family:'Share Tech Mono',monospace;cursor:pointer;letter-spacing:.5px;" disabled>Triple</button>
         </div>
         <span id="trkStackNote" style="font-size:10px;color:var(--dm);max-width:160px;"></span>
+        <span style="font-size:12px;color:var(--dm);letter-spacing:1px;margin-top:6px;">PALLET DIRECTION</span>
+        <select id="trkOrientSel" onchange="trkSetOrient(this.value)" style="background:#333333;color:#ccc;border:1px solid var(--bd);border-radius:3px;padding:2px 4px;font-size:12px;max-width:180px;" title="How pallets sit on the trailer floor">
+          <option value="auto">Auto (most pallets)</option>
+          <option value="straight">Standard: long side along the trailer</option>
+          <option value="turned">Turned: long side across the trailer</option>
+        </select>
       </div>
     </div>
   </div>
@@ -5781,6 +5787,7 @@ let TRK = {
   orb:{dn:false,lx:0,ly:0,theta:0.5,phi:0.30,r:200},
   type:'53reefer',  // selected preset key
   stacks:1,         // 1 | 2 | 3
+  palOrient:'auto', // 'auto' (most pallets) | 'straight' (long side along trailer) | 'turned' (long side across)
   dims:{L:630,W:93,H:100},  // current trailer dims (inches)
   payloadLb:'',     // max payload for the load, stored in lbs ('' = not set)
   onLoad:null,      // pallets on this load (null = fill every position)
@@ -5894,10 +5901,30 @@ function trkPayloadUpdate(){
   const mEl = document.getElementById('trkOnLoadMax'); if(mEl) mEl.textContent = max ? 'of '+max+' positions' : '';
   if(!out) return;
   const gross = ST._grossPalletLb || 0;
-  if(!max || !(gross>0)){ out.innerHTML = '<span style="color:var(--dm)">Build a pallet with case weights to see load weight.</span>'; return; }
   const n = trkLoadedPallets();
+  // ── Load summary: cases, stacked heights (always shown once there's a pallet)
+  let sum = '';
+  if(max && ST.stats){
+    const tiers = Math.max(1, TRK.stacks||1);
+    const cpp = parseInt(ST.stats.caseCount,10) || 0;
+    const oneH = trkOnePalletH();
+    const tH = TRK.dims.H;
+    const pos = Math.ceil(n/tiers);
+    sum += `<div style="margin-bottom:4px">`;
+    if(cpp>0) sum += `<b style="color:var(--go)">${n}</b> pallet${n===1?'':'s'} × <b>${cpp}</b> cases = <b style="color:var(--go)">${n*cpp}</b> cases on this load`;
+    if(tiers>1) sum += ` &nbsp;·&nbsp; ${pos} floor position${pos===1?'':'s'} × ${tiers} high`;
+    sum += `</div><div style="margin-bottom:4px;color:#aaa">One pallet: <b style="color:#ccc">${dp(oneH)}${u()}</b> tall (pallet + cases)`;
+    [1,2,3].forEach(k=>{
+      const h = k*oneH, gap = tH - h, ok = gap >= -0.001;
+      sum += ` &nbsp;·&nbsp; <span style="color:${k===tiers?'var(--go)':'#aaa'}">${k===1?'Single':k===2?'Double':'Triple'}: ${dp(h)}${u()}</span>`+
+        `<span style="color:${ok?'#2ecc71':'#e85555'}"> (${ok?dp(gap)+u()+' to spare':'over by '+dp(-gap)+u()})</span>`;
+    });
+    sum += ` &nbsp;·&nbsp; trailer inside height ${dp(tH)}${u()}</div>`;
+    if(tiers>1 && gross>0) sum += `<div style="margin-bottom:4px;color:#aaa">Each bottom pallet carries the ${tiers-1===1?'pallet':(tiers-1)+' pallets'} above it: <b style="color:#ccc">${wtFmt((tiers-1)*gross)}</b>, spread over its top layer.</div>`;
+  }
+  if(!max || !(gross>0)){ out.innerHTML = sum + '<span style="color:var(--dm)">Build a pallet with case weights to see load weight.</span>'; return; }
   const loadLb = n * gross;
-  let html = `<b style="color:var(--go)">${n}</b> pallet${n===1?'':'s'} × ${wtFmt(gross)} = <b style="color:var(--go)">${wtFmt(loadLb)}</b>`;
+  let html = sum + `<b style="color:var(--go)">${n}</b> pallet${n===1?'':'s'} × ${wtFmt(gross)} = <b style="color:var(--go)">${wtFmt(loadLb)}</b>`;
   if(TRK.payloadLb>0){
     const pct = loadLb / TRK.payloadLb * 100;
     const over = loadLb - TRK.payloadLb;
@@ -5911,6 +5938,21 @@ function trkPayloadUpdate(){
     html += ' &nbsp;·&nbsp; <span style="color:var(--dm)">Enter a max payload to check it.</span>';
   }
   out.innerHTML = html;
+}
+
+// Height of one loaded pallet (pallet + cases + slip sheet), inches.
+function trkOnePalletH(){
+  const pal = PALLETS[ST.palletKey];
+  const s = ST.stats || {};
+  const valid = (ST.cases||[]).filter(c=>cv(c.w)>0&&cv(c.l)>0&&cv(c.h)>0);
+  const stack = s.caseStackH_in || (valid.length ? cv(valid[0].h)*(ST.layers||0) : 0);
+  return pal.h + stack + (typeof getSlipSheetH==='function' ? getSlipSheetH() : 0);
+}
+
+function trkSetOrient(v){
+  TRK.palOrient = (v==='straight'||v==='turned') ? v : 'auto';
+  const sel = document.getElementById('trkOrientSel'); if(sel) sel.value = TRK.palOrient;
+  if(ST.stats) trkGenerate(); else trkPayloadUpdate();
 }
 
 function trkSetStack(n){
@@ -5932,8 +5974,10 @@ function trkUpdateStackButtons(){
   const valid = ST.cases.filter(c=>cv(c.w)>0&&cv(c.l)>0&&cv(c.h)>0);
   if(!valid.length) return;
   const caseH = cv(valid[0].h);
-  const palH = pal.h; // pallet deck height
-  const stackH = n => palH + caseH * ST.layers * n; // total height for n stacks
+  // One loaded pallet: pallet + case stack (+ slip sheet). Every tier in a
+  // double or triple stack has its own pallet, so n tiers = n × one pallet.
+  const oneH = trkOnePalletH();
+  const stackH = n => n * oneH; // total height for n stacks
   const tH = TRK.dims.H;
   const note = document.getElementById('trkStackNote');
   const msgs = [];
@@ -5964,7 +6008,11 @@ function initTRK(){ /* no-op — 2D canvas needs no init */ }
 function trkUpdateCam(){ /* no-op */ }
 
 function trkInit(){
-  trkSelectType('53reefer');
+  // Keep the trailer the user picked (the checked radio). This used to
+  // reset to the 53' Reefer every time the Truck view opened, while the
+  // radio still showed the user's choice.
+  const r = document.querySelector('input[name="trkType"]:checked');
+  trkSelectType(r ? r.value : (TRK.type || '53reefer'));
   if(ST.stats) trkUpdateStackButtons();
 }
 
@@ -6022,9 +6070,15 @@ function trkGenerate(){
   const o0  = tryOrientation(pW, pL);   // standard: 48 across W, 40 along L
   const o90 = tryOrientation(pL, pW);   // rotated:  40 across W, 48 along L
 
-  // Choose orientation: more pallets wins; tie-break by symmetry score
+  // Choose orientation: more pallets wins; tie-break by symmetry score.
+  // "Standard" keeps the pallet's long side along the trailer (the usual
+  // 26-position load); "Turned" puts it across.
   let best;
-  if(o0.count > o90.count) best = o0;
+  const _straight = o0.floorW <= o90.floorW ? o0 : o90;   // narrow side across the trailer
+  const _turned   = _straight === o0 ? o90 : o0;
+  if(TRK.palOrient === 'straight' && _straight.count > 0) best = _straight;
+  else if(TRK.palOrient === 'turned' && _turned.count > 0) best = _turned;
+  else if(o0.count > o90.count) best = o0;
   else if(o90.count > o0.count) best = o90;
   else best = o0.symScore >= o90.symScore ? o0 : o90;
 
@@ -6514,6 +6568,7 @@ function _buildKBM(){
       customPallet:     PALLETS.custom ? {...PALLETS.custom} : null,
     },
     truck: {
+      palOrient: TRK.palOrient,
       type:   TRK.type,
       dims:   {...TRK.dims},
       stacks: TRK.stacks,
@@ -6543,6 +6598,8 @@ function _restoreKBM(data){
     TRK.type   = data.truck.type   || '53reefer';
     TRK.dims   = {...(data.truck.dims || TRK_PRESETS['53reefer'])};
     TRK.stacks = data.truck.stacks || 1;
+    TRK.palOrient = data.truck.palOrient || 'auto';
+    { const sel = document.getElementById('trkOrientSel'); if(sel) sel.value = TRK.palOrient; }
     TRK.payloadLb = data.truck.payloadLb > 0 ? data.truck.payloadLb : '';
     TRK.onLoad    = data.truck.onLoad > 0 ? data.truck.onLoad : null;
     const radio = document.querySelector(`input[name="trkType"][value="${TRK.type}"]`);

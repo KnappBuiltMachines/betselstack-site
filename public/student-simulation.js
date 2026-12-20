@@ -200,16 +200,17 @@
         t(x + g.w + 14, y + 30, "partition", { a: "start", c: GOLD }) + t(x + g.w + 14, y + 46, "walls", { a: "start", c: GOLD }) +
         t(160, 122, "Partitions take space: the case gets bigger", { c: "#aaa" }));
     },
-    "pallet-footprint": function (p, k) {
-      var s = 4.2, x = 58, y = 30, w = 48 * s, h = 40 * s;
-      var cb = k.caseBox;
+    "pallet-footprint": function (p, k, done, dims) {
+      dims = dims || [48, 40];
+      var s = Math.min(4.2, 200 / dims[0], 170 / dims[1]), w = dims[0] * s, h = dims[1] * s, x = (320 - w) / 2 + 10, y = 30;
+      var cb = k.caseBox || (p.cL ? { L: p.cL, W: p.cW, H: p.cH } : null);
       var out = pallet(x, y, w, h) + '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="none" stroke="' + GN + '" stroke-dasharray="5 4" stroke-width="2"/>';
       if (cb) {
         out += '<rect x="' + (x + 8) + '" y="' + (y + 8) + '" width="' + cb.L * s + '" height="' + cb.W * s + '" fill="' + BOX + '" fill-opacity=".5" stroke="' + BOX + '"/>';
         out += t(x + 8 + (cb.L * s) / 2, y + 12 + (cb.W * s) / 2, "1 case", { c: "#111", s: 11, b: 1 });
       }
-      out += t(x + w / 2, y + h + 16, "48 in") + t(x - 8, y + h / 2 + 4, "40 in", { a: "end" });
-      return svg(320, 250, t(160, 18, "Fill the deck. Nothing past the green line.", { s: 12 }) + out + t(160, 240, "How many cases fit per layer?", { c: GOLD, s: 12 }));
+      out += t(x + w / 2, y + h + 16, fmt(dims[0]) + " in") + t(x - 8, y + h / 2 + 4, fmt(dims[1]) + " in", { a: "end" });
+      return svg(320, y + h + 52, t(160, 18, "Fill the deck. Nothing past the green line.", { s: 12 }) + out + t(160, y + h + 40, "How many cases fit per layer?", { c: GOLD, s: 12 }));
     },
     underhang: function (p) {
       var x = 40, y = 34, w = 240, h = 150, ins = 22;
@@ -222,18 +223,20 @@
         t(160, 206, "DC limit: " + fmt(p.uhMax) + " in per side", { c: GOLD, s: 12, b: 1 }));
     },
     "stack-elevation": function (p, k) {
-      var x = 70, base = 200, w = 150, top = 40;
-      var scale = (base - top) / p.maxH;
-      var palH = 5.5 * scale, caseH = k.caseBox ? k.caseBox.H * scale : 18;
+      var x = 70, base = 200, w = 150, top = 40, maxH = p.maxH || p.dcH || 60;
+      var scale = (base - top) / maxH;
+      var palH = 5.5 * scale, caseH = k.caseBox ? k.caseBox.H * scale : p.cH ? p.cH * scale : 18;
       var out = '<rect x="' + x + '" y="' + (base - palH) + '" width="' + w + '" height="' + palH + '" fill="' + WOOD + '" fill-opacity=".6"/>';
       out += sideStack(x, base - palH, w, caseH, 3, { cols: 4 });
       out += t(x + w / 2, base - palH - 3 * caseH - 14, "?", { c: GOLD, s: 22, b: 1 });
-      out += '<line x1="40" y1="' + (base - p.maxH * scale) + '" x2="' + (x + w + 20) + '" y2="' + (base - p.maxH * scale) + '" stroke="' + RD + '" stroke-dasharray="6 4" stroke-width="2"/>';
-      out += t(42, base - p.maxH * scale - 6, "max " + p.maxH + " in", { a: "start", c: RD });
-      out += '<rect x="262" y="60" width="26" height="130" rx="4" fill="none" stroke="' + LINE + '"/>';
-      out += '<rect x="264" y="62" width="22" height="126" rx="3" fill="' + RD + '" fill-opacity=".25"/>';
-      out += t(275, 52, Number(p.maxWt).toLocaleString() + " lb", { s: 10 }) + t(275, 206, "weight", { s: 10, c: "#aaa" });
-      return svg(320, 220, t(160, 16, "Two limits. Which one stops you first?", { s: 12 }) + out);
+      out += '<line x1="40" y1="' + (base - maxH * scale) + '" x2="' + (x + w + 20) + '" y2="' + (base - maxH * scale) + '" stroke="' + RD + '" stroke-dasharray="6 4" stroke-width="2"/>';
+      out += t(42, base - maxH * scale - 6, "max " + maxH + " in", { a: "start", c: RD });
+      if (p.maxWt) {
+        out += '<rect x="262" y="60" width="26" height="130" rx="4" fill="none" stroke="' + LINE + '"/>';
+        out += '<rect x="264" y="62" width="22" height="126" rx="3" fill="' + RD + '" fill-opacity=".25"/>';
+        out += t(275, 52, Number(p.maxWt).toLocaleString() + " lb", { s: 10 }) + t(275, 206, "weight", { s: 10, c: "#aaa" });
+      }
+      return svg(320, 220, t(160, 16, p.maxWt ? "Two limits. Which one stops you first?" : "How many layers fit under the limit?", { s: 12 }) + out);
     },
     "column-vs-interlock": function () {
       var base = 170, out = "";
@@ -253,7 +256,7 @@
         out += '<rect x="' + (x + c * cw + 1) + '" y="' + (y + r * ch + 1) + '" width="' + (cw - 2) + '" height="' + (ch - 2) + '" rx="2" fill="' + (on ? BOX : "none") + '" fill-opacity=".55" stroke="' + (on ? BOX : "#4a4d52") + '"' + (on ? "" : ' stroke-dasharray="3 3"') + "/>";
       }
       out += '<rect x="' + (x + 13 * cw + 6) + '" y="' + (y + 20) + '" width="18" height="' + (2 * ch - 40) + '" fill="' + LINE + '"/>';
-      var cap = filled ? filled + " pallets, " + (n - filled) + " empty positions" : "26 floor positions · payload " + Number(p.payload).toLocaleString() + " lb";
+      var cap = filled ? filled + " pallets, " + (n - filled) + " empty positions" : "26 floor positions" + (p.payload ? " · payload " + Number(p.payload).toLocaleString() + " lb" : "");
       return svg(320, 170, t(160, 18, "53 ft trailer, top view", { s: 12 }) + out + t(160, 158, cap, { c: GOLD }));
     },
     "jar-change": function (p) {
@@ -324,10 +327,90 @@
     return svg(320, 206, out);
   };
   VIS["humidity"] = function (p) {
-    var loss = p.humid || 0.4, full = 220, out = "";
+    var loss = p.humid || (p.rh ? { 70: 0.2, 80: 0.35, 90: 0.55 }[p.rh] : 0) || 0.4, full = 220, out = "";
     out += '<rect x="50" y="50" width="' + full + '" height="26" rx="4" fill="' + GN + '" fill-opacity=".35" stroke="' + GN + '"/>' + t(55, 68, "Dry strength (BCT)", { a: "start", s: 11 });
     out += '<rect x="50" y="100" width="' + full * (1 - loss) + '" height="26" rx="4" fill="' + RD + '" fill-opacity=".35" stroke="' + RD + '"/>' + t(55, 118, "Humid summer: −" + Math.round(loss * 100) + "%", { a: "start", s: 11 });
     return svg(320, 150, t(160, 24, "Corrugated loses strength in humid air", { s: 12 }) + out);
+  };
+
+
+  // ── visuals for Scenarios 4–10 ──
+  VIS["pallet-footprint-eur"] = function (p, k, d) { return VIS["pallet-footprint"](p, k, d, [47.24, 31.5]); };
+  VIS["pallet-footprint-half"] = function (p, k, d) { return VIS["pallet-footprint"](p, k, d, [48, 20]); };
+  VIS["container"] = function () {
+    var x = 16, y = 44, L = 288, W = 56, out = "";
+    function row(y0, n, pw, label, col) {
+      var o = '<rect x="' + x + '" y="' + y0 + '" width="' + L + '" height="' + W + '" rx="3" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
+      var per = Math.ceil(n / 2);
+      for (var i = 0; i < n; i++) {
+        var c = Math.floor(i / 2), r = i % 2;
+        o += '<rect x="' + (x + 3 + c * pw) + '" y="' + (y0 + 3 + r * (W - 6) / 2) + '" width="' + (pw - 2) + '" height="' + ((W - 6) / 2 - 2) + '" rx="2" fill="' + col + '" fill-opacity=".45" stroke="' + col + '"/>';
+      }
+      return o + t(160, y0 + W + 14, label, { c: "#bbb", s: 11 });
+    }
+    out += row(y, 20, (L - 6) / 10, "20 US pallets (48 × 40)", BOX);
+    out += row(y + W + 30, 24, (L - 6) / 12, "24 EUR pallets (1200 × 800 mm)", "#7ac8ff");
+    return svg(320, y + 2 * W + 52, t(160, 20, "40 ft container, top view", { s: 12 }) + out);
+  };
+  VIS["cost-bars"] = function () {
+    var out = "", base = 150, items = [["freight", 90, BOX], ["pallets", 40, WOOD], ["wrap", 22, "#7ac8ff"], ["packaging", 55, GN]];
+    var y = base, x = 120;
+    items.forEach(function (it) { y -= it[1]; out += '<rect x="' + x + '" y="' + y + '" width="80" height="' + it[1] + '" fill="' + it[2] + '" fill-opacity=".45" stroke="' + it[2] + '"/>' + t(x + 90, y + it[1] / 2 + 4, it[0], { a: "start", s: 11 }); });
+    out += '<line x1="100" y1="' + base + '" x2="230" y2="' + base + '" stroke="' + LINE + '" stroke-width="2"/>';
+    out += t(160, base + 20, "÷ units shipped = cost per unit", { c: GOLD, s: 12, b: 1 });
+    return svg(320, base + 32, t(160, 18, "Add up the costs, then divide", { s: 12 }) + out);
+  };
+  VIS["risk-matrix"] = function () {
+    var x = 70, y = 30, c = 34, out = "";
+    for (var i = 0; i < 5; i++) for (var j = 0; j < 5; j++) {
+      var sc = (i + 1) * (5 - j), col = sc >= 15 ? RD : sc >= 8 ? GOLD : GN;
+      out += '<rect x="' + (x + i * c) + '" y="' + (y + j * c) + '" width="' + (c - 2) + '" height="' + (c - 2) + '" rx="3" fill="' + col + '" fill-opacity=".3"/>' + t(x + i * c + c / 2 - 1, y + j * c + c / 2 + 3, String(sc), { s: 10, c: "#ddd" });
+    }
+    out += t(x + 2.5 * c, y + 5 * c + 16, "likelihood →", { c: "#aaa", s: 11 });
+    out += '<text x="' + (x - 14) + '" y="' + (y + 2.5 * c) + '" fill="#aaa" font-size="11" text-anchor="middle" transform="rotate(-90 ' + (x - 14) + " " + (y + 2.5 * c) + ')">impact →</text>';
+    return svg(320, y + 5 * c + 26, out);
+  };
+  VIS["case-compare"] = function () {
+    var out = "", base = 150;
+    out += '<rect x="50" y="' + (base - 70) + '" width="80" height="70" fill="' + BOX + '" fill-opacity=".45" stroke="' + BOX + '"/>' + t(90, base + 16, "4-count", { b: 1 });
+    out += '<rect x="170" y="' + (base - 70) + '" width="110" height="70" fill="' + BOX + '" fill-opacity=".45" stroke="' + BOX + '"/>' + t(225, base + 16, "6-count", { b: 1 });
+    out += t(160, 40, "Fewer boxes, or easier lifting?", { c: GOLD, s: 12 });
+    return svg(320, base + 28, t(160, 18, "Two case options", { s: 12 }) + out);
+  };
+  VIS["reefer-air"] = function (p) {
+    var x = 30, y = 40, w = 260, h = 120, out = "";
+    out += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4" fill="none" stroke="' + LINE + '" stroke-width="2"/>';
+    out += '<rect x="' + (x - 18) + '" y="' + (y + 6) + '" width="18" height="40" fill="#7ac8ff" fill-opacity=".5"/>' + t(x - 9, y - 4, "unit", { s: 9, c: "#7ac8ff" });
+    for (var i = 0; i < 6; i++) out += '<rect x="' + (x + 8 + i * 42) + '" y="' + (y + 34) + '" width="36" height="' + (h - 40) + '" fill="' + BOX + '" fill-opacity=".4" stroke="' + BOX + '"/>';
+    out += '<path d="M' + (x + 4) + " " + (y + 16) + " H" + (x + w - 10) + " V" + (y + h - 6) + " H" + (x + 6) + '" fill="none" stroke="#7ac8ff" stroke-width="2" stroke-dasharray="6 4"/>';
+    out += t(x + w / 2, y + 26, "cold air along the ceiling" + (p.gap ? " (" + p.gap + " in gap)" : ""), { c: "#7ac8ff", s: 11 });
+    return svg(320, y + h + 24, t(160, 20, "Reefer side view: air needs a path", { s: 12 }) + out);
+  };
+  VIS["half-tip"] = function () {
+    var base = 190, out = "";
+    out += '<g transform="rotate(-14 210 ' + base + ')"><rect x="150" y="' + (base - 8) + '" width="60" height="8" fill="' + WOOD + '" fill-opacity=".7"/><rect x="152" y="' + (base - 150) + '" width="56" height="142" fill="' + BOX + '" fill-opacity=".4" stroke="' + BOX + '"/><circle cx="180" cy="' + (base - 70) + '" r="5" fill="' + RD + '"/></g>';
+    out += '<line x1="210" y1="' + base + '" x2="210" y2="' + (base - 120) + '" stroke="' + LINE + '" stroke-dasharray="4 4"/>';
+    out += t(80, base - 70, "CG", { c: RD, b: 1 }) + t(80, base - 54, "tips when it passes", { s: 10, c: "#aaa" }) + t(80, base - 42, "the base edge", { s: 10, c: "#aaa" });
+    out += '<line x1="20" y1="' + base + '" x2="300" y2="' + base + '" stroke="' + LINE + '" stroke-width="2"/>';
+    return svg(320, base + 14, t(160, 18, "Narrow base, tall load", { s: 12 }) + out);
+  };
+  VIS["case-trim"] = function (p) {
+    var base = 170, out = "", h1 = 110, trim = Math.max(10, Math.min(30, (p.trim || 0.5) * 24));
+    out += '<rect x="60" y="' + (base - h1) + '" width="80" height="' + h1 + '" fill="' + BOX + '" fill-opacity=".35" stroke="' + BOX + '"/>';
+    out += '<rect x="64" y="' + (base - h1 + 26) + '" width="72" height="' + (h1 - 30) + '" fill="#e8c27a" fill-opacity=".35"/>' + t(100, base - h1 + 16, "air", { c: "#aaa", s: 11 });
+    out += '<rect x="190" y="' + (base - h1 + trim) + '" width="80" height="' + (h1 - trim) + '" fill="' + BOX + '" fill-opacity=".35" stroke="' + GOLD + '"/>';
+    out += '<rect x="194" y="' + (base - h1 + 26) + '" width="72" height="' + (h1 - 30) + '" fill="#e8c27a" fill-opacity=".35"/>';
+    out += t(100, base + 16, "today") + t(230, base + 16, "trimmed", { c: GOLD });
+    return svg(320, base + 28, t(160, 18, "Use the headspace", { s: 12 }) + out);
+  };
+  VIS["pallet-types"] = function () {
+    var out = "", y = 120;
+    function beam(x) { return '<rect x="' + x + '" y="' + (y + 8) + '" width="14" height="40" fill="' + LINE + '"/>'; }
+    out += beam(30) + beam(276);
+    out += '<path d="M40 ' + y + ' Q160 ' + (y + 26) + ' 280 ' + y + '" fill="none" stroke="' + WOOD + '" stroke-width="8"/>';
+    out += '<rect x="60" y="' + (y - 70) + '" width="200" height="' + 62 + '" fill="' + BOX + '" fill-opacity=".35" stroke="' + BOX + '"/>';
+    out += t(160, y + 46, "edge-racked: nothing under the middle", { c: GOLD, s: 11 });
+    return svg(320, y + 60, t(160, 20, "A pallet in a rack bends", { s: 12 }) + out);
   };
 
   function visual(key, p, k, done) {
@@ -553,6 +636,9 @@
     try {
       if (typeof _restoreKBM !== "function") return false;
       _restoreKBM(ws);
+      // Workspaces saved before the pallet-direction setting existed: load
+      // pallets the standard way, as the scenarios assume (26 positions).
+      if (!(ws.truck && ws.truck.palOrient) && typeof trkSetOrient === "function") trkSetOrient("straight");
       WS.last = JSON.stringify(ws);
       return true;
     } catch (e) { return false; }
@@ -562,10 +648,17 @@
     try {
       if (set.pallet && typeof selPal === "function" && ST.palletKey !== set.pallet) selPal(set.pallet);
       if (set.trailer && typeof trkSelectType === "function") {
+        if (set.trailer === "custom" && set.trailerDims) {
+          [["trkCustL", "L"], ["trkCustW", "W"], ["trkCustH", "H"]].forEach(function (f) {
+            var el = document.getElementById(f[0]); if (el) el.value = set.trailerDims[f[1]];
+          });
+        }
         var r = document.querySelector('input[name="trkType"][value="' + set.trailer + '"]');
         if (r) r.checked = true;
         trkSelectType(set.trailer);
       }
+      // Scenarios load pallets the standard way: long side along the trailer.
+      if (typeof trkSetOrient === "function") trkSetOrient(set.palOrient || "straight");
       if (set.payloadLb && typeof TRK !== "undefined") { TRK.payloadLb = set.payloadLb; if (typeof trkPayloadUpdate === "function") trkPayloadUpdate(); }
     } catch (e) {}
   }
@@ -591,6 +684,37 @@
     }).catch(function () {});
   }
   setInterval(function () { if (S.on) saveWorkspace(false); }, 15000);
+
+  // ── "wrong case in the builder" check ───────────────────────────────
+  // If the builder holds a case that isn't this scenario's (left over from
+  // another run, or typed in wrong), its numbers won't match the questions.
+  function builderCase() {
+    try {
+      if (typeof ST === "undefined" || !ST.cases) return null;
+      var conv = typeof cv === "function" ? cv : function (v) { return parseFloat(v); };
+      var c = ST.cases.find(function (c) { return conv(c.w) > 0 && conv(c.l) > 0 && conv(c.h) > 0; });
+      return c ? { L: conv(c.l), W: conv(c.w), H: conv(c.h) } : null;
+    } catch (e) { return null; }
+  }
+  function sameCase(a, b) {
+    var x = [a.L, a.W].sort(function (p, q) { return q - p; }), y = [b.L, b.W].sort(function (p, q) { return q - p; });
+    return Math.abs(x[0] - y[0]) < 0.07 && Math.abs(x[1] - y[1]) < 0.07 && Math.abs(a.H - b.H) < 0.07;
+  }
+  function caseWarnUpdate() {
+    var el = document.getElementById("simCaseWarn");
+    if (!el) return;
+    var want = (S.run && S.run.status === "in_progress" && S.run.builderCases) || [];
+    var have = builderCase();
+    var html = "";
+    if (want.length && have && !want.some(function (w) { return sameCase(have, w); })) {
+      html = '<div class="err" style="border-color:#f5a623;color:#f5d08a">Heads up: the case in the builder is <b>' +
+        fmt(have.L) + " × " + fmt(have.W) + " × " + fmt(have.H) + " in</b>, but this scenario uses <b>" +
+        want.map(function (w) { return fmt(w.L) + " × " + fmt(w.W) + " × " + fmt(w.H) + " in"; }).join("</b> or <b>") +
+        "</b>. The builder's numbers won't match the questions until you enter this scenario's case.</div>";
+    }
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+  setInterval(function () { if (S.on) caseWarnUpdate(); }, 1500);
   window.addEventListener("pagehide", function () { saveWorkspace(true); });
   document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveWorkspace(true); });
 
@@ -748,6 +872,7 @@
     var html = S.view === "run" ? viewRun() : S.view === "result" ? viewResult() : viewHome();
     body().innerHTML = html;
     if (keepScroll) body().scrollTop = sc;
+    try { if (S.view === "run") caseWarnUpdate(); } catch (e) {}
   }
 
   function viewHome() {
@@ -767,7 +892,7 @@
         '<small>' + (s.attempts ? "Attempts: " + s.attempts + (s.best != null ? " · best " + s.best + "/" + s.maxScore : "") : "Not started") + "</small></div></div>" +
         '<button class="btn' + (s.attempts ? " g" : "") + '" style="margin-top:-2px" data-do="start" data-v="' + esc(s.id) + '">' + (s.attempts ? "Start again with new numbers" : "Start") + "</button>";
     });
-    h += '<div class="card" style="color:#aaa;font-size:13px">More scenarios are on the way: export pallets, club stores, produce, cost reduction and damage claims.</div>';
+    h += '<div class="card" style="color:#aaa;font-size:13px">Every scenario has its own story, and new numbers every time you start.</div>';
     if ((o.runs || []).length) {
       h += '<div class="lbl">Your history</div><table class="hist"><tr><th>Scenario</th><th>Date</th><th>Score</th><th></th></tr>';
       o.runs.forEach(function (r) {
@@ -839,6 +964,7 @@
     if (s.number === 1 && run.history[0].tries === 0) h += dana(run.opening);
     h += spec(run);
     h += '<div class="lbl">Step ' + s.number + " of " + run.scenario.steps + " · " + esc(s.title) + "</div>";
+    h += '<div id="simCaseWarn"></div>';
     h += dana(s.story);
     h += visual(s.visual, run.params, run.known, false);
     h += notesCard(s.learn);
