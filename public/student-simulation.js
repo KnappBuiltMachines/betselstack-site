@@ -403,6 +403,22 @@
     out += t(100, base + 16, "today") + t(230, base + 16, "trimmed", { c: GOLD });
     return svg(320, base + 28, t(160, 18, "Use the headspace", { s: 12 }) + out);
   };
+  // Damage Claim: lab BCT shrinking condition by condition (same multipliers as the scenario).
+  VIS["strength-steps"] = function (p) {
+    var st = { 10: 0.75, 30: 0.65, 60: 0.58, 90: 0.5 }[p.days], hu = { 70: 0.8, 80: 0.65, 90: 0.45 }[p.rh], ol = { 0.5: 0.85, 1: 0.65 }[p.oh];
+    if (!st || !hu || !ol) return "";
+    var rows = [["Lab BCT", 1, ""], ["Storage", st, p.days + " days"], ["Humidity", hu, p.rh + "% RH"], ["Interlock", 0.55, "stacking"], ["Overhang", ol, p.oh + " in"]];
+    var x = 92, full = 196, y = 34, h = 22, gap = 8, v = 1, out = "";
+    rows.forEach(function (r, i) {
+      v *= r[1];
+      var w = Math.max(3, full * v), yy = y + i * (h + gap);
+      out += t(x - 8, yy + 15, r[0], { a: "end", s: 11 });
+      out += '<rect x="' + x + '" y="' + yy + '" width="' + w + '" height="' + h + '" rx="3" fill="' + (i ? GOLD : GN) + '" fill-opacity="' + (i ? ".35" : ".45") + '" stroke="' + (i ? GOLD : GN) + '"/>';
+      out += t(x + w + 6, yy + 15, (i ? "×" + r[1] + " → " : "") + Math.round(v * 100) + "%", { a: "start", s: 11, c: i ? "#ddd" : "#aaa" });
+    });
+    var yb = y + rows.length * (h + gap) + 12;
+    return svg(320, yb + 8, t(160, 18, "Strength left after each condition", { s: 12 }) + out + t(160, yb, "Multiply them in turn, starting from the lab BCT", { c: GOLD, s: 11 }));
+  };
   VIS["pallet-types"] = function () {
     var out = "", y = 120;
     function beam(x) { return '<rect x="' + x + '" y="' + (y + 8) + '" width="14" height="40" fill="' + LINE + '"/>'; }
