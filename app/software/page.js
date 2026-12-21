@@ -465,7 +465,7 @@ export default function SoftwarePage() {
                   <li>Export to PDF; plans are saved to your account</li>
                 </ul>
                 <div className="links" style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-                  <a className="btn btn-ghost btn-sm" href="/new-features">See how it works →</a>
+                  <a className="btn btn-ghost btn-sm" href="/new-features/qualification-plans">See how it works →</a>
                 </div>
               </div>
               <div className="media">

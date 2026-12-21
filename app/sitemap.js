@@ -22,6 +22,8 @@ export default function sitemap() {
     { url: `${SITE}/`,        lastModified: now, changeFrequency: "weekly",  priority: 1.0 },
     { url: `${SITE}/software`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE}/new-features`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE}/new-features/qualification-plans`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE}/new-features/student-edition`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE}/pricing`,  lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${SITE}/pallet-stacking-software`, lastModified: now, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE}/mixed-pallet-building-software`, lastModified: now, changeFrequency: "monthly", priority: 0.9 },
