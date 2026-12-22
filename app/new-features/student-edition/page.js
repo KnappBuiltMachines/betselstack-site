@@ -214,8 +214,8 @@ export default function StudentEditionFeaturePage() {
               </p>
             </div>
             <div className="nf-included__btns">
-              <Link href="/signup" className="btn btn--primary">Get free access</Link>
-              <Link href="/contact" className="btn btn--ghost">Questions? Contact us</Link>
+              <Link href="/educators" className="btn btn--primary">See the educators page</Link>
+              <Link href="/signup" className="btn btn--ghost">Get free access</Link>
             </div>
           </div>
         </div>

@@ -29,6 +29,7 @@ const COLUMNS = [
       ["/tools/cases-per-pallet-calculator", "Cases per pallet calculator"],
       ["/tools/case-size-calculator", "Case size calculator"],
       ["/stack-report", "The Stack Report"],
+      ["/educators", "For educators"],
       ["/faq", "FAQ"],
       ["/contact", "Contact"],
     ],

@@ -483,7 +483,7 @@
 
   // ── grade report PDF (for the student to hand in) ──────────────────────
   function pdfText(v) {
-    return String(v == null ? "" : v).replace(/\*\*/g, "").replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/→/g, "->")
+    return String(v == null ? "" : v).replace(/\*\*/g, "").replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/→/g, "->").replace(/\u2212/g, "-")
       .replace(/[✓✔]/g, "").replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/[^\x09\x0A\x0D\x20-\x7E\u00A0-\u00FF\u2013\u2014\u2022\u2026]/g, "");
   }
   function downloadReport(runId) {
@@ -535,7 +535,7 @@
     txt("SUMMARY", M, { s: 9, b: 1, c: AMB }); y += 2;
     var cx = [M, M + 28, W - M - 190, W - M - 120, W - M - 60];
     doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor.apply(doc, GREY);
-    ["#", "Step", "Tries", "Points", "Result"].forEach(function (h, i) { doc.text(h, cx[i], y); }); y += 6; rule(); y -= 4;
+    ["#", "Step", "Tries", "Points", "Result"].forEach(function (h, i) { doc.text(h, cx[i], y); }); y += 6; rule(); y += 1;
     r.steps.forEach(function (st) {
       need(16);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor.apply(doc, INKC);
@@ -607,8 +607,8 @@
     for (var i = 1; i <= n; i++) {
       doc.setPage(i);
       doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor.apply(doc, GREY);
-      doc.text("Report ID " + r.verify.id + "   ·   Verification code " + r.verify.code + "   ·   Verify at " + r.verify.url.replace(/^https?:\/\//, "").split("?")[0], M, H - 28);
-      doc.text("Page " + i + " of " + n, W - M, H - 28, { align: "right" });
+      doc.text("Report ID " + r.verify.id + "   ·   Verification code " + r.verify.code + "   ·   Verify at " + r.verify.url.replace(/^https?:\/\//, "").split("?")[0], M, H - 42);
+      doc.text("Page " + i + " of " + n, W - M, H - 42, { align: "right" });
     }
     var safe = (r.student.name || "student").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
     doc.save("Betsel-Stack-Simulation-" + r.scenario.title.replace(/[^A-Za-z0-9]+/g, "-") + "-" + safe + "-attempt-" + r.attempt + ".pdf");

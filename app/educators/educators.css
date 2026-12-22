@@ -1,0 +1,59 @@
+/* For Educators page. Builds on new-features.css and the site's tokens. */
+
+.ed-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 56px; align-items: center; }
+.ed-hero .nf-title { max-width: 16ch; }
+.ed-hero__btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+.ed-hero__note { margin-top: 16px; color: var(--muted); font-size: 15px; }
+
+.ed-report { margin: 0; }
+.ed-report a {
+  display: block; height: 460px; overflow: hidden; border-radius: var(--radius-sm); border: 1px solid var(--line);
+  background: #fff; transition: border-color 0.2s ease;
+}
+.ed-report a:hover { border-color: var(--amber); }
+.ed-report img { width: 100%; height: auto; }
+.ed-report figcaption { margin-top: 10px; color: var(--muted); font-size: 14px; }
+
+.ed-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: start; }
+.ed-split p { color: var(--muted); }
+.ed-split p + p { margin-top: 14px; }
+.ed-split .btn { margin-top: 22px; }
+
+.ed-table { width: 100%; border-collapse: collapse; margin-top: 24px; font-size: 15.5px; }
+.ed-table th {
+  text-align: left; font-family: var(--body); font-size: 14px; font-weight: 600; color: var(--muted);
+  padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line);
+}
+.ed-table td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; color: var(--muted); }
+.ed-table td:first-child { color: var(--text); font-weight: 600; white-space: nowrap; }
+.ed-table .ed-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ed-split .ed-table { margin-top: 0; }
+.ed-split .ed-table td:first-child { white-space: normal; font-weight: 500; }
+.ed-split .ed-table tr:last-child td { color: var(--text); font-weight: 600; }
+
+.ed-guide { margin-top: 32px; border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--panel); }
+.ed-guide summary { cursor: pointer; padding: 18px 22px; font-family: var(--display); font-weight: 600; font-size: 18px; }
+.ed-guide summary:hover { color: var(--amber); }
+.ed-guide ol { margin: 0; padding: 0 28px 22px 44px; color: var(--muted); font-size: 15.5px; display: grid; gap: 12px; max-width: 86ch; }
+.ed-guide strong { color: var(--text); }
+
+.ed-blurb { margin-top: 22px; padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); max-width: 860px; }
+.ed-blurb p { color: var(--text); margin-bottom: 16px; }
+.ed-blurb__status { margin-left: 12px; color: var(--muted); font-size: 14px; }
+
+.ed-faq { margin: 24px 0 0; max-width: 860px; }
+.ed-faq dt { font-family: var(--display); font-weight: 600; font-size: 18px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+.ed-faq dd { margin: 8px 0 20px; color: var(--muted); }
+.ed-faq a, .ed-split p a { color: var(--amber); text-decoration: underline; }
+
+@media (max-width: 900px) {
+  .ed-hero, .ed-split { grid-template-columns: 1fr; gap: 32px; }
+  .ed-report a { height: 360px; }
+}
+@media (max-width: 680px) {
+  .ed-scenarios thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ed-scenarios, .ed-scenarios tbody, .ed-scenarios tr, .ed-scenarios td { display: block; }
+  .ed-scenarios tr { padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
+  .ed-scenarios td { padding: 2px 0; border: 0; }
+  .ed-hero__btns .btn { width: 100%; }
+}
